@@ -1,0 +1,337 @@
+using UnityEngine;
+using System;
+using System.Collections;
+using System.Linq;
+using System.Collections.Generic;
+
+public partial class Spring:MonoBehaviour {
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot(){new GameObject("마지막 태엽").AddComponent<Spring>();}
+    Run r=new Run(),saved;
+    Camera cam;
+    Transform eye;
+    Font font,titleFont;
+    Material letter;
+    CharacterController player;
+    Prop target;
+    Vector3 focus;
+    string panel="",subtitle="",selected="";
+    int pick=1,puzzle,subIndex=-1;
+    float elapsed,subTime,autoSave,walk,skip,fade,step,swingAge=1,duck;
+    float introTime;
+    int introStage;
+    bool crouched,xrDuck,lastDuck,strongSwing;
+    int pendingPower;
+    Prop pendingHit;
+    Vector3 contact;
+    bool two,active=true,vr,testing;
+    Ray ray;
+    bool Free=>r.phase=="play"||r.phase=="home"||r.phase=="forest";
+    bool Pause=>panel=="settings"||panel=="discard";
+    bool Menu=>panel!=""||r.phase=="menu"||r.phase=="result";
+    static readonly string[] Lines={"이제 들리나? 그래. 내가 널 여기 데려왔어.","문은 잠갔고. 나가고 싶으면 집 안에 숨겨 둔 문제를 풀어 봐.","옆에 시계 보이지? 딱 삼십 분이야.","그 안에 못 나오면…… 후후후.","시간 다 됐네. 이번엔 내가 열어 줄게.","이번 곡은 숲길 끝집에 사는 세 남매가 함께 신청했습니다."};
+    IEnumerator Start(){
+        enabled=false;
+        testing=Environment.GetCommandLineArgs().Contains("-checkRoom");
+        if(testing){Application.runInBackground=true;System.IO.Directory.CreateDirectory("Logs");}
+        cfg=new Options();if(PlayerPrefs.HasKey("prefs")&&!testing)JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString("prefs"),cfg);
+        if(cfg.use==KeyCode.E||cfg.use==KeyCode.C)cfg.use=KeyCode.X;
+        Apply(!testing&&!Environment.GetCommandLineArgs().Contains("-vr"));
+        font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","맑은 고딕","Arial"},32);
+        titleFont=Font.CreateDynamicFontFromOSFont(new[]{"Batang","바탕","Malgun Gothic"},80);
+        letter=new Material(Resources.Load<Shader>("Ink"));letter.mainTexture=font.material.mainTexture;
+        body=Node(null,Vector3.zero);body.name="Player";
+        body.gameObject.layer=2;player=body.gameObject.AddComponent<CharacterController>();player.radius=.202f;player.height=1.68f;player.center=V(0,.85f,0);player.skinWidth=.018f;player.stepOffset=.16f;
+        eye=Node(body,Vector3.zero);cam=eye.gameObject.AddComponent<Camera>();cam.tag="MainCamera";cam.nearClipPlane=.023f;cam.farClipPlane=60;cam.fieldOfView=66;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=C("182938");
+        eye.gameObject.AddComponent<AudioListener>();
+        if(Environment.GetCommandLineArgs().Contains("-vr"))yield return InitXR();
+        InitUI();InitSound();Main();
+        if(Environment.GetCommandLineArgs().Contains("-vr")&&!vr){Tell("헤드셋을 찾지 못해 PC 모드로 시작한다.",5);}
+        enabled=true;
+        if(testing)StartCoroutine(CheckRoom());
+    }
+    void Apply(bool display){
+        QualitySettings.vSyncCount=0;Application.targetFrameRate=120;
+        QualitySettings.antiAliasing=new[]{0,2,4}[cfg.quality];
+        Shader.SetGlobalFloat("_Exposure",.56f+cfg.bright*.009f);
+        AudioListener.volume=cfg.master*.01f;if(ambience)ambience.volume=cfg.bgm*.00096f;
+        if(display&&!vr)Screen.SetResolution(cfg.width,cfg.height,cfg.full?FullScreenMode.FullScreenWindow:FullScreenMode.Windowed);
+    }
+    void OnApplicationFocus(bool value){active=value;if(!value)Save();}
+    void OnApplicationQuit(){Save();}
+    void Save(){if(!testing&&r.hero>=0&&r.phase!="menu")r.Save();}
+    void Main(){
+        saved=testing?null:Run.Load();r=new Run{phase="menu"};ResetView();BuildWorld("menu");
+        Place(V(3.49f,1.37f,1.87f),-88,4);cam.fieldOfView=45;
+    }
+    void ResetView(){
+        Show("");elapsed=skip=autoSave=subTime=pickupTime=introTime=0;subtitle="";subIndex=-1;fade=.54f;
+        introStage=r.phase=="home"&&r.hero<0&&!r.Has("crouchIntro")?1:0;
+        voice?.Stop();cam.fieldOfView=66;two=false;crouched=false;duck=0;swingAge=1;pendingPower=0;pendingHit=null;SetHeight(1.68f);
+        if(handRig){Destroy(handRig.gameObject);Destroy(offHand.gameObject);handRig=null;}
+        if(Free&&(r.hero>=0||r.phase=="home"))Hands();
+    }
+    void Place(Vector3 pos,float yaw,float pitch=0){
+        player.enabled=false;body.position=pos;body.rotation=Quaternion.Euler(0,yaw,0);
+        eye.localPosition=V(0,Free?1.59f:0,0);eye.localEulerAngles=V(pitch,0,0);
+        if(vr&&!Free)body.position-=Vector3.up*pos.y;
+        if(Free){r.pos=pos;r.yaw=yaw;r.pitch=pitch;player.enabled=true;}
+        if(vr)Recenter();
+    }
+    void LoadRun(Run data){
+        r=data;
+        if(r.phase=="end")r.phase="result";
+        if(r.phase=="abduct")r.phase="forest";
+        ResetView();
+        BuildWorld(r.phase=="home"?"home":r.phase=="forest"?"forest":"house");
+        if(Free){
+            if(r.phase=="play"&&r.pos.x>12.46f&&r.pos.z>7&&r.pos.y<1){
+                // Old saves on the former teleport pads need a clear landing.
+                if(r.pos.y==0)r.pos=V(12.79f,0,9);
+                else if(r.pos.y<=-2.79f)r.pos=V(12.15f,-2.8f,10.79f);
+            }
+            Place(r.pos,r.yaw,r.pitch);
+        }
+        else if(r.phase=="tv"){Place(V(2.43f,1.43f,2.59f),-90,3);if(!vr)cam.fieldOfView=49;}
+        else Place(V(3.1f,1.37f,2.55f),-90,5);
+    }
+    void Retry(){
+        int h=r.hero;r=new Run();r.Choose(h);r.Begin();LoadRun(r);Save();
+    }
+    void Show(string s){
+        if(IsDetail||s=="puzzle"||s=="heat"||s=="lift"||s=="key")ResetDetail();
+        if(panel=="bathFilm"&&s!="bathFilm")ClearBathFilm();
+        panel=s;uiFocus=-1;redraw=true;target=null;
+        if(IsDetail)cam.cullingMask&=~(1<<PickupLayer);else cam.cullingMask|=1<<PickupLayer;
+        if(vr)pin=true;
+    }
+    void Tell(string s,float t=2.7f){subtitle=s;subTime=t;}
+    void Once(string s){if(r.Mark("said"+s))Tell(s);}
+    void Intro(float dt){
+        if(introStage==0||Menu||r.hero>=0||r.phase!="home")return;
+        introTime+=dt;
+        if(introStage==1&&introTime>=.58f){
+            Tell(vr?"주손 스틱을 누르면 웅크릴 수 있습니다":"CTRL 버튼 / C 버튼으로 웅크릴 수 있습니다",3.15f);
+            introStage=2;
+        }else if(introStage==2&&subTime<=0){
+            Tell("화장실로 가자",2.8f);
+            r.Mark("crouchIntro");introStage=0;
+        }
+    }
+    void BeginTV(){
+        r.phase="tv";ResetView();BuildWorld("house");
+        Place(V(2.43f,1.43f,2.59f),-90,3);if(!vr)cam.fieldOfView=49;
+    }
+    void Play(){
+        r.Begin();ResetView();Place(r.pos,r.yaw,10);Sync();Save();
+    }
+    void End(){
+        ResetView();Save();
+        if(r.result=="시간 초과"){Sync();Place(V(2.43f,1.43f,2.59f),-90,3);if(!vr)cam.fieldOfView=49;Speak(4);}
+        else {BuildWorld("forest");Place(V(2.5f,1.58f,1.4f),-34,5);}
+    }
+    void Update(){
+        float dt=Time.unscaledDeltaTime;
+        if(vr)ReadXR();
+        bool locked=Free&&!Menu&&!Input.GetKey(KeyCode.LeftAlt)&&!vr;
+        Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!locked&&!vr;
+        bool frozen=(!active&&!testing)||Pause||(vr&&!tracked);
+        AudioListener.pause=frozen;
+        if(Input.GetKeyDown(KeyCode.Escape)||xrMenu){
+            if(panel=="bathFilm")FinishBathFilm();
+            else if(panel=="settings")CloseOptions();
+            else if(panel=="discard")Show("settings");
+            else if(panel!="")Show("");
+            else if(Free||r.phase=="menu")OptionsMenu();
+            return;
+        }
+        if(!frozen){
+            elapsed+=dt;subTime-=dt;fade=Mathf.Max(0,fade-dt);
+            if(r.phase=="home"||r.phase=="play"){MoveDoors(dt);AdvanceSwing(dt);UpdateDamage(dt);UpdateBath(dt);}
+            if(r.phase=="play"){
+                float before=r.left,prev=r.lift,melt=r.wax;
+                r.Tick(dt);
+                if(r.phase=="end")End();
+                else{
+                    if(before>300&&r.left<=300||before>60&&r.left<=60){Tell(r.left<=60?"제한 시간이 1분 남았다.":"제한 시간이 5분 남았다.");Fx("bell");}
+                    if(prev<480&&r.lift==480){if(panel=="lift")rebuild=true;Fx("bell");if(cfg.soundText)Tell("[지하에서 종이 한 번 울린다]");Save();}
+                    if(melt<3&&r.wax>=3){if(panel=="heat")rebuild=true;Sync();Fx("metal");Save();redraw=true;}
+                    if(Mathf.FloorToInt(before)!=Mathf.FloorToInt(r.left))Fx("tick",clockBase.position);
+                    if((autoSave+=dt)>10){Save();autoSave=0;}
+                    Mechanisms(dt);
+                }
+            }
+            if(ShowPickupNotice)pickupTime-=dt;
+            bool bagKey=Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.Tab)||xrBag;
+            if(panel=="bathFilm")AdvanceBathFilm(testing&&!bathHit?1f/120:dt);
+            else if(bagKey&&r.phase=="play"&&(panel==""||panel=="bag"||ShowPickupNotice))ToggleBag();
+            else if(!Menu){
+                if(!Free)Movie(dt);
+                else if(locked||vr)Walk(dt);
+                else if(r.phase=="home"&&Input.GetMouseButtonDown(0)&&!Hover(1534,14,52,52)){
+                    var pointerRay=cam.ScreenPointToRay(Input.mousePosition);
+                    if(Physics.Raycast(pointerRay,out var hit,1.94f,~(1<<2))&&hit.collider.GetComponentInParent<Prop>()==props["mirror"])
+                        Use(props["mirror"]);
+                }
+            }
+            Intro(dt);
+        }
+        if(rinsing)PoseHandWash(bathTime);
+        else if(handRig){UpdateHands();HeldVisual();}
+        
+        if(!frozen&&studio&&studio.gameObject.activeSelf)AnimateTV();
+        BakeLight();
+        if(!frozen)UpdateReflection(dt);
+        if(panel=="bathFilm"&&(atSink||bathTime<BathImpact))RenderBathFilm();
+        if(letter.mainTexture!=font.material.mainTexture)letter.mainTexture=font.material.mainTexture;
+        Interface();
+    }
+    void Mechanisms(float dt){
+        timeText.text=Run.Clock(r.left);minute.localEulerAngles=V(0,0,-r.left*.1f);second.localEulerAngles=V(0,0,-r.left*6);
+        weight.localPosition=V(0,.32f+Mathf.Max(0,r.lift)/480*1.35f,.4f);
+    }
+    void MoveDoors(float dt){
+        foreach(var leaf in leaves)Slide(leaf,dt);
+        foreach(var a in props.Values)if(a.door){
+            float n=r.Has(a.id)?1:0;
+            if(a.progress==n)continue;
+            a.progress=Mathf.MoveTowards(a.progress,n,dt*2.1f);
+            PositionDoor(a);
+            if(a.progress==n)dirtyShadows=true;
+            if(a.progress==0)Fx("tick",a.home);
+        }
+    }
+    void SetHeight(float h){
+        player.height=h;player.center=V(0,h*.5f+.01f,0);
+    }
+    void Bend(float dt,bool toggle){
+        if(toggle)crouched=!crouched;
+        float next=Mathf.MoveTowards(duck,crouched?1:0,dt*3.25f);
+        if(next<duck&&Physics.CheckCapsule(body.position+Vector3.up*.25f,body.position+Vector3.up*1.48f,.18f,~(1<<2),QueryTriggerInteraction.Ignore)){crouched=true;return;}
+        duck=next;float drop=.70f*Mathf.SmoothStep(0,1,duck);
+        if(!vr)eye.localPosition=V(0,1.59f-drop,0);
+        float h=vr?Mathf.Clamp(eye.localPosition.y+.09f,.79f,1.68f):1.68f-drop;
+        if(Mathf.Abs(player.height-h)>.001f)SetHeight(h);
+    }
+    void Walk(float dt,bool simulateUse=false,bool simulateSwing=false){
+        Bend(dt,xrDuck||Input.GetKeyDown(KeyCode.LeftControl)||Input.GetKeyDown(KeyCode.RightControl)||Input.GetKeyDown(KeyCode.C));
+        if(!vr){
+            r.yaw+=Input.GetAxisRaw("Mouse X")*cfg.sens*.042f;
+            r.pitch=Mathf.Clamp(r.pitch-Input.GetAxisRaw("Mouse Y")*cfg.sens*.042f,-82,82);
+            body.localEulerAngles=V(0,r.yaw,0);eye.localEulerAngles=V(r.pitch,0,0);
+            Vector3 v=V((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),0,(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
+            Move(body.rotation*v.normalized*(2.28f-duck*1.04f)*dt);
+            ray=new Ray(eye.position,eye.forward);
+        }else MoveXR(dt);
+        r.pos=body.position;
+        if(r.phase=="play"){
+            if(r.Has("front")&&r.pos.z<-.12f){r.Finish("현관");End();return;}
+            if(r.Has("cargo")&&r.pos.y< -2&&r.pos.x<5.89f){r.Finish("지하 운반문");End();return;}
+            if(Input.GetKeyDown(KeyCode.Q)||xrPut){r.held="";Sync();}
+            if(cfg.toggle&&Input.GetMouseButtonDown(1))two=!two;
+            if(!cfg.toggle&&!vr&&!testing)two=Input.GetMouseButton(1);
+        }
+        if(r.phase=="forest"){
+            if(r.pos.z>=4){Fx("soft");r.phase="abduct";ResetView();StartFilm();}
+            return;
+        }
+        if(r.phase=="home"&&r.Has("leave")&&r.pos.x>6.08f&&r.hero>=0){
+            r.phase="forest";r.pos=Vector3.zero;r.yaw=r.pitch=0;LoadRun(r);Save();return;
+        }
+        float range=target?1.94f:1.82f;
+        bool hit=Physics.Raycast(ray,out RaycastHit h,range,~(1<<2));
+        if((!hit||!h.collider.GetComponentInParent<Prop>()||h.collider.GetComponentInParent<Prop>().label=="")&&
+            Physics.SphereCast(ray,.074f,out var near,range,~(1<<2))&&near.collider.GetComponentInParent<Prop>()&&(!hit||near.distance<=h.distance)){
+                h=near;hit=true;
+            }
+        target=hit?h.collider.GetComponentInParent<Prop>():null;
+        // The open drawer's interaction volume also surrounds its contents.
+        if(target&&target.p>0&&r.Done(target.p)&&props.TryGetValue("i"+Run.Rewards[target.p],out var prize)
+            &&prize.isActiveAndEnabled&&prize.GetComponent<Collider>().Raycast(ray,out var found,range)
+            &&found.distance<=h.distance+.32f){
+            target=prize;h=found;
+        }
+        if(target)focus=target is Leaf?h.point:h.collider.bounds.center;
+
+        bool clicked=target&&!vr&&Input.GetMouseButtonDown(0)&&(target.id=="mirror"||r.held!="야구방망이");
+        if(target&&(Input.GetKeyDown(cfg.use)||(testing&&simulateUse)||xrUse||clicked)){
+            Use(target);Save();return;
+        }
+        if(r.held=="야구방망이"&&(Input.GetMouseButtonDown(0)||xrSwing||testing&&simulateSwing)){
+            if(r.cool>0)return;
+            int power=r.Swing(two);
+            if(power==0){Fx("breath");if(cfg.soundText)Tell("[숨이 가빠진다]");return;}
+            swingAge=0;Fx("wind");strongSwing=two;
+            pendingHit=target is Leaf leaf?leaf.owner:target;
+            pendingPower=power;contact=h.point;
+            if(vr&&!cfg.button)AdvanceSwing(.21f);
+        }
+    }
+    void AdvanceSwing(float dt){
+        swingAge+=dt;
+        if(pendingPower==0||swingAge<.205f)return;
+        int power=pendingPower;pendingPower=0;var a=pendingHit;
+        if(!a||!a.isActiveAndEnabled||r.held!="야구방망이"||Vector3.Distance(eye.position,contact)>2.18f)return;
+        Fx(a.mat=="cloth"?"soft":a.hp==0||a.mat==Steel?"metal":a.mat==Glass?"glass":"wood",contact);
+        if(a.hp<=0)return;
+        MarkImpact(a,contact);
+        if(r.Hit(a.id,a.hp,power,a.p))Fx("break",contact);
+        Sync();Save();
+    }
+    void Move(Vector3 v){
+        Vector3 start=body.position;
+        if(r.phase=="play"){
+            if(v.sqrMagnitude>.0144f){
+                int parts=Mathf.CeilToInt(v.magnitude/.11f);
+                for(int j=0;j<parts;j++)Move(v/parts);
+                return;
+            }
+            float next=StairHeight(start.x+v.x,start.z+v.z,start.y);
+            if(Mathf.Abs(next-start.y)<.16f)v.y=next-start.y;
+        }
+        player.Move(v);
+        if(r.phase=="forest")body.position=V(Mathf.Clamp(body.position.x,-1.28f,1.28f),0,Mathf.Max(-.6f,body.position.z));
+        var p=body.position;
+        float floor=r.phase=="play"?StairHeight(p.x,p.z,start.y):start.y;
+        if(Mathf.Abs(p.y-floor)>.00001f){
+            body.position=V(p.x,floor,p.z);
+            if(testing)Physics.SyncTransforms();
+        }
+        float d=Vector3.Distance(start,body.position);walk+=d;step+=d;
+        if(step>.71f){step=0;Fx(r.phase=="forest"||p.y==0&&p.z>5.5f&&p.z<6.5f?"soft":p.z>7?"tile":"step",p);}
+    }
+    void Use(Prop a){
+        string id=a.id;Fx("tick");
+        if(id.StartsWith("memo")){puzzle=int.Parse(id.Substring(4));Show("paper");return;}
+        if(IsBath(id)){UseBath(id);return;}
+        if(a is Leaf leaf){Toggle(leaf);return;}
+        if(id.StartsWith("i")){Collect(a.label);return;}
+        if(a.door){
+            if(id=="leave"&&r.hero<0){Tell("먼저 화장실 거울을 확인해야 한다.");return;}
+            if(id=="cargo"&&!r.Has(id)){Once("운반문이 잠겨 있다.");return;}
+            if(!r.Has(id)&&(id=="stairs"||id=="front")){
+                lockKey=id=="stairs"?"계단 열쇠":"현관 열쇠";
+                keyDoor=a;Show("key");return;
+            }
+            if(id=="leave"&&!r.Has(id))Tell("이제 문밖으로 나갈 수 있다.",1.7f);
+            if(!r.Mark(id)&&a.hp>0&&Mathf.Abs(Vector3.Dot(r.pos-a.home,a.transform.forward))>.4f)r.flags.Remove(id);
+            Fx("door",a.home+Vector3.up);return;
+        }
+        if(a.p>0){OpenPuzzle(a.p);return;}
+        switch(id){
+            case "mirror":pick=r.hero<0?1:r.hero;Show("mirror");Preview();break;
+            case "loop":r.Mark(id);Sync();break;
+            case "up":Warp(13.87f,3.1f,2.48f,-90);break;
+            case "back":Warp(13.87f,0,2.52f,-90);break;
+
+
+            case "towels":puzzle=14;Show("paper");break;
+            case "films":puzzle=15;Show("paper");break;
+            case "bench":puzzle=16;Show("paper");break;
+            case "lift":Show("lift");break;
+            case "heat":Show("heat");break;
+        }
+    }
+    void Warp(float x,float y,float z,float yaw){Place(V(x,y,z),yaw);fade=.36f;Fx("step");}
+    void OpenPuzzle(int p){puzzle=p;Show("puzzle");}
+}
