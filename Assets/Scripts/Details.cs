@@ -112,7 +112,7 @@ public partial class Spring {
         foreach(var a in leaves)RefreshLeaf(a,init);
         if(props.ContainsKey("loop")){
             props["loop"].gameObject.SetActive(!r.Has("loop"));ladder.gameObject.SetActive(r.Has("loop"));
-            bird.gameObject.SetActive(r.Done(2));SwitchBroadcast(r.phase=="tv"||(r.phase=="end"&&r.result=="시간 초과"));
+            bird.gameObject.SetActive(r.Done(2));SwitchBroadcast(r.phase=="tv");
         }
         if(handRig){club.gameObject.SetActive(r.held=="야구방망이");}
     }

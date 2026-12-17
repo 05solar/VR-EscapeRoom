@@ -1,11 +1,11 @@
-﻿using UnityEngine;
+using UnityEngine;
 public partial class Spring {
     Camera heightCamera;
     RenderTexture heights;
     float litFloor=-98;
     bool dirtyShadows;
     void BakeLight(){
-        if(!world||world.name=="forest"){Shader.SetGlobalFloat("_HasDepth",0);litFloor=-98;return;}
+        if(!world||world.name=="forest"||world.name=="lake"){Shader.SetGlobalFloat("_HasDepth",0);litFloor=-98;return;}
         float floor=eye.position.y<0?-2.8f:eye.position.y>3?3.1f:0;
         if(litFloor==floor&&!dirtyShadows)return;
         dirtyShadows=false;litFloor=floor;

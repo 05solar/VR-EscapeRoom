@@ -29,12 +29,13 @@ public partial class Spring:MonoBehaviour {
     bool Free=>r.phase=="play"||r.phase=="home"||r.phase=="forest";
     bool Pause=>panel=="settings"||panel=="discard";
     bool Menu=>panel!=""||r.phase=="menu"||r.phase=="result";
-    static readonly string[] Lines={"이제 들리나? 그래. 내가 널 여기 데려왔어.","문은 잠갔고. 나가고 싶으면 집 안에 숨겨 둔 문제를 풀어 봐.","옆에 시계 보이지? 딱 삼십 분이야.","그 안에 못 나오면…… 후후후.","시간 다 됐네. 이번엔 내가 열어 줄게.","이번 곡은 숲길 끝집에 사는 세 남매가 함께 신청했습니다."};
+    const string RadioMemo="이번 곡은 숲길 끝집에 사는 세 남매가 함께 신청했습니다.";
     IEnumerator Start(){
         enabled=false;
         testing=Environment.GetCommandLineArgs().Contains("-checkRoom");
         if(testing){Application.runInBackground=true;System.IO.Directory.CreateDirectory("Logs");}
         cfg=new Options();if(PlayerPrefs.HasKey("prefs")&&!testing)JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString("prefs"),cfg);
+        if(cfg.comfortVersion==0)cfg.ComfortDefaults();
         if(cfg.use==KeyCode.E||cfg.use==KeyCode.C)cfg.use=KeyCode.X;
         Apply(!testing&&!Environment.GetCommandLineArgs().Contains("-vr"));
         font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","맑은 고딕","Arial"},32);
@@ -45,7 +46,7 @@ public partial class Spring:MonoBehaviour {
         eye=Node(body,Vector3.zero);cam=eye.gameObject.AddComponent<Camera>();cam.tag="MainCamera";cam.nearClipPlane=.023f;cam.farClipPlane=60;cam.fieldOfView=66;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=C("182938");
         eye.gameObject.AddComponent<AudioListener>();
         if(Environment.GetCommandLineArgs().Contains("-vr"))yield return InitXR();
-        InitUI();InitSound();Main();
+        InitUI();InitSound();LoadStory();Main();
         if(Environment.GetCommandLineArgs().Contains("-vr")&&!vr){Tell("헤드셋을 찾지 못해 PC 모드로 시작한다.",5);}
         enabled=true;
         if(testing)StartCoroutine(CheckRoom());
@@ -57,7 +58,10 @@ public partial class Spring:MonoBehaviour {
         AudioListener.volume=cfg.master*.01f;if(ambience)ambience.volume=cfg.bgm*.00096f;
         if(display&&!vr)Screen.SetResolution(cfg.width,cfg.height,cfg.full?FullScreenMode.FullScreenWindow:FullScreenMode.Windowed);
     }
-    void OnApplicationFocus(bool value){active=value;if(!value)Save();}
+    void OnApplicationFocus(bool value){
+        active=value;if(!value)Save();
+        if(vr){ResetXRMove();pin=true;if(value)fade=.38f;}
+    }
     void OnApplicationQuit(){Save();}
     void Save(){if(!testing&&r.hero>=0&&r.phase!="menu")r.Save();}
     void Main(){
@@ -65,7 +69,7 @@ public partial class Spring:MonoBehaviour {
         Place(V(3.49f,1.37f,1.87f),-88,4);cam.fieldOfView=45;
     }
     void ResetView(){
-        Show("");elapsed=skip=autoSave=subTime=pickupTime=introTime=0;subtitle="";subIndex=-1;fade=.54f;
+        StopCinema();Show("");elapsed=skip=autoSave=subTime=pickupTime=introTime=0;subtitle="";subIndex=-1;fade=.54f;
         introStage=r.phase=="home"&&r.hero<0&&!r.Has("crouchIntro")?1:0;
         voice?.Stop();cam.fieldOfView=66;two=false;crouched=false;duck=0;swingAge=1;pendingPower=0;pendingHit=null;SetHeight(1.68f);
         if(handRig){Destroy(handRig.gameObject);Destroy(offHand.gameObject);handRig=null;}
@@ -76,7 +80,7 @@ public partial class Spring:MonoBehaviour {
         eye.localPosition=V(0,Free?1.59f:0,0);eye.localEulerAngles=V(pitch,0,0);
         if(vr&&!Free)body.position-=Vector3.up*pos.y;
         if(Free){r.pos=pos;r.yaw=yaw;r.pitch=pitch;player.enabled=true;}
-        if(vr)Recenter();
+        if(vr)AlignXR(false);
     }
     void LoadRun(Run data){
         r=data;
@@ -91,6 +95,7 @@ public partial class Spring:MonoBehaviour {
                 else if(r.pos.y<=-2.79f)r.pos=V(12.15f,-2.8f,10.79f);
             }
             Place(r.pos,r.yaw,r.pitch);
+            if(r.phase=="forest")Tell("실종된 지 꼭 일 년. 쌍둥이 은재에게 음성 메시지가 왔다.",5);
         }
         else if(r.phase=="tv"){Place(V(2.43f,1.43f,2.59f),-90,3);if(!vr)cam.fieldOfView=49;}
         else Place(V(3.1f,1.37f,2.55f),-90,5);
@@ -100,10 +105,11 @@ public partial class Spring:MonoBehaviour {
     }
     void Show(string s){
         if(IsDetail||s=="puzzle"||s=="heat"||s=="lift"||s=="key")ResetDetail();
+        if(panel=="meal"&&s!="meal")ClearMeal();
         if(panel=="bathFilm"&&s!="bathFilm")ClearBathFilm();
         panel=s;uiFocus=-1;redraw=true;target=null;
         if(IsDetail)cam.cullingMask&=~(1<<PickupLayer);else cam.cullingMask|=1<<PickupLayer;
-        if(vr)pin=true;
+        if(vr){pin=true;ResetXRMove();}
     }
     void Tell(string s,float t=2.7f){subtitle=s;subTime=t;}
     void Once(string s){if(r.Mark("said"+s))Tell(s);}
@@ -126,9 +132,15 @@ public partial class Spring:MonoBehaviour {
         r.Begin();ResetView();Place(r.pos,r.yaw,10);Sync();Save();
     }
     void End(){
-        ResetView();Save();
-        if(r.result=="시간 초과"){Sync();Place(V(2.43f,1.43f,2.59f),-90,3);if(!vr)cam.fieldOfView=49;Speak(4);}
-        else {BuildWorld("forest");Place(V(2.5f,1.58f,1.4f),-34,5);}
+        var from=eye.position;var facing=eye.rotation;
+        ResetView();Save();player.enabled=false;
+        if(r.result=="시간 초과"){
+            fade=0;Mechanisms(0);
+            eye.SetPositionAndRotation(from,facing);
+            BeginMist();
+        }else{
+            BuildWorld("forest");EnableScreen();Success(0);
+        }
     }
     void Update(){
         float dt=Time.unscaledDeltaTime;
@@ -138,7 +150,8 @@ public partial class Spring:MonoBehaviour {
         bool frozen=(!active&&!testing)||Pause||(vr&&!tracked);
         AudioListener.pause=frozen;
         if(Input.GetKeyDown(KeyCode.Escape)||xrMenu){
-            if(panel=="bathFilm")FinishBathFilm();
+            if(panel=="meal")FinishMeal();
+            else if(panel=="bathFilm")FinishBathFilm();
             else if(panel=="settings")CloseOptions();
             else if(panel=="discard")Show("settings");
             else if(panel!="")Show("");
@@ -150,7 +163,7 @@ public partial class Spring:MonoBehaviour {
             if(r.phase=="home"||r.phase=="play"){MoveDoors(dt);AdvanceSwing(dt);UpdateDamage(dt);UpdateBath(dt);}
             if(r.phase=="play"){
                 float before=r.left,prev=r.lift,melt=r.wax;
-                r.Tick(dt);
+                r.Tick(dt,panel!="meal");
                 if(r.phase=="end")End();
                 else{
                     if(before>300&&r.left<=300||before>60&&r.left<=60){Tell(r.left<=60?"제한 시간이 1분 남았다.":"제한 시간이 5분 남았다.");Fx("bell");}
@@ -163,7 +176,8 @@ public partial class Spring:MonoBehaviour {
             }
             if(ShowPickupNotice)pickupTime-=dt;
             bool bagKey=Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.Tab)||xrBag;
-            if(panel=="bathFilm")AdvanceBathFilm(testing&&!bathHit?1f/120:dt);
+            if(panel=="meal")AdvanceMeal(samplingMeal?1f/120:dt);
+            else if(panel=="bathFilm")AdvanceBathFilm(testing&&!bathHit?1f/120:dt);
             else if(bagKey&&r.phase=="play"&&(panel==""||panel=="bag"||ShowPickupNotice))ToggleBag();
             else if(!Menu){
                 if(!Free)Movie(dt);
@@ -182,9 +196,10 @@ public partial class Spring:MonoBehaviour {
         if(!frozen&&studio&&studio.gameObject.activeSelf)AnimateTV();
         BakeLight();
         if(!frozen)UpdateReflection(dt);
-        if(panel=="bathFilm"&&(atSink||bathTime<BathImpact))RenderBathFilm();
+        if(panel=="meal"||panel=="bathFilm"&&(atSink||bathTime<BathImpact))RenderBathFilm();
         if(letter.mainTexture!=font.material.mainTexture)letter.mainTexture=font.material.mainTexture;
         Interface();
+        if(vr)UpdateXRVisibility(dt);
     }
     void Mechanisms(float dt){
         timeText.text=Run.Clock(r.left);minute.localEulerAngles=V(0,0,-r.left*.1f);second.localEulerAngles=V(0,0,-r.left*6);
@@ -204,21 +219,28 @@ public partial class Spring:MonoBehaviour {
     void SetHeight(float h){
         player.height=h;player.center=V(0,h*.5f+.01f,0);
     }
+    bool StandBlocked()=>Physics.CheckCapsule(body.position+Vector3.up*.25f,body.position+Vector3.up*1.48f,.18f,~(1<<2),QueryTriggerInteraction.Ignore);
     void Bend(float dt,bool toggle){
         if(toggle)crouched=!crouched;
         float next=Mathf.MoveTowards(duck,crouched?1:0,dt*3.25f);
-        if(next<duck&&Physics.CheckCapsule(body.position+Vector3.up*.25f,body.position+Vector3.up*1.48f,.18f,~(1<<2),QueryTriggerInteraction.Ignore)){crouched=true;return;}
+        if(next<duck&&StandBlocked()){crouched=true;return;}
         duck=next;float drop=.70f*Mathf.SmoothStep(0,1,duck);
         if(!vr)eye.localPosition=V(0,1.59f-drop,0);
         float h=vr?Mathf.Clamp(eye.localPosition.y+.09f,.79f,1.68f):1.68f-drop;
         if(Mathf.Abs(player.height-h)>.001f)SetHeight(h);
     }
+    void LookPC(float yawDelta,float pitchDelta){
+        // Yaw around world up and pitch around the local right axis, with no roll.
+        r.yaw=Mathf.DeltaAngle(0,r.yaw+yawDelta);
+        r.pitch=Mathf.Clamp(r.pitch+pitchDelta,-82f,82f);
+        body.rotation=Quaternion.Euler(0,r.yaw,0);
+        eye.localRotation=Quaternion.Euler(r.pitch,0,0);
+    }
     void Walk(float dt,bool simulateUse=false,bool simulateSwing=false){
-        Bend(dt,xrDuck||Input.GetKeyDown(KeyCode.LeftControl)||Input.GetKeyDown(KeyCode.RightControl)||Input.GetKeyDown(KeyCode.C));
         if(!vr){
-            r.yaw+=Input.GetAxisRaw("Mouse X")*cfg.sens*.042f;
-            r.pitch=Mathf.Clamp(r.pitch-Input.GetAxisRaw("Mouse Y")*cfg.sens*.042f,-82,82);
-            body.localEulerAngles=V(0,r.yaw,0);eye.localEulerAngles=V(r.pitch,0,0);
+            Bend(dt,Input.GetKeyDown(KeyCode.LeftControl)||Input.GetKeyDown(KeyCode.RightControl)||Input.GetKeyDown(KeyCode.C));
+            float sensitivity=cfg.sens*.042f;
+            LookPC(Input.GetAxisRaw("Mouse X")*sensitivity,-Input.GetAxisRaw("Mouse Y")*sensitivity);
             Vector3 v=V((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),0,(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             Move(body.rotation*v.normalized*(2.28f-duck*1.04f)*dt);
             ray=new Ray(eye.position,eye.forward);
@@ -238,6 +260,7 @@ public partial class Spring:MonoBehaviour {
         if(r.phase=="home"&&r.Has("leave")&&r.pos.x>6.08f&&r.hero>=0){
             r.phase="forest";r.pos=Vector3.zero;r.yaw=r.pitch=0;LoadRun(r);Save();return;
         }
+        if(vr&&(blinkTime>0||headBlocked)){target=null;return;}
         float range=target?1.94f:1.82f;
         bool hit=Physics.Raycast(ray,out RaycastHit h,range,~(1<<2));
         if((!hit||!h.collider.GetComponentInParent<Prop>()||h.collider.GetComponentInParent<Prop>().label=="")&&
@@ -251,9 +274,10 @@ public partial class Spring:MonoBehaviour {
             &&found.distance<=h.distance+.32f){
             target=prize;h=found;
         }
+        if(target&&target.id=="fridge")FindFood(range,ref h);
         if(target)focus=target is Leaf?h.point:h.collider.bounds.center;
 
-        bool clicked=target&&!vr&&Input.GetMouseButtonDown(0)&&(target.id=="mirror"||r.held!="야구방망이");
+        bool clicked=target&&!vr&&Input.GetMouseButtonDown(0)&&(target.id=="mirror"||target is MealProp||r.held!="야구방망이");
         if(target&&(Input.GetKeyDown(cfg.use)||(testing&&simulateUse)||xrUse||clicked)){
             Use(target);Save();return;
         }
@@ -303,6 +327,7 @@ public partial class Spring:MonoBehaviour {
     void Use(Prop a){
         string id=a.id;Fx("tick");
         if(id.StartsWith("memo")){puzzle=int.Parse(id.Substring(4));Show("paper");return;}
+        if(a is MealProp serving){Eat(serving);return;}
         if(IsBath(id)){UseBath(id);return;}
         if(a is Leaf leaf){Toggle(leaf);return;}
         if(id.StartsWith("i")){Collect(a.label);return;}

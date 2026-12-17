@@ -185,7 +185,7 @@ public partial class Spring {
         if(r.Done(puzzle))return;
         if(r.Solve(puzzle)){
             ClickOpen();
-            if(puzzle==11){Speak(5);NotifyPickup(Run.Rewards[11]);}
+            if(puzzle==11){PlayRadioMemo();NotifyPickup(Run.Rewards[11]);}
             Sync();
         }else{
             Reject();

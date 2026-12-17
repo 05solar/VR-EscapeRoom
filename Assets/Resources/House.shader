@@ -102,9 +102,8 @@ fixed4 frag(pixel i):SV_Target{
  }
  if(_Role>=7){
     float cloth=dot(c,float3(.25,.60,.15));
-    float face=smoothstep(.843,.89,local.y);
     float3 black=(_Role==7?float3(.16,.178,.205):_Role==8?float3(.2,.18,.195):float3(.165,.19,.19));
-    c=lerp(black*pow(max(cloth,.001),.78)+.015,c*.85,face);
+    c=black*pow(max(cloth,.001),.78)+.015;
     gloss=.08;
  }
  float floorY=p.y<-.1?-2.8:(p.y>3?3.1:0);
@@ -232,7 +231,7 @@ fixed4 frag(pixel i):SV_Target{
     light*=1-sh*(.29+.20*saturate(n.y))*(1-smoothstep(1.6,2.15,q.y));
  }
 
- if(_Role==4&&abs(local.x)>.11&&local.y> .908&&local.y<1.124&&c.r>c.b*1.14)c=float3(.21,.27,.34);
+ if(_Role==4&&abs(local.x)>.11&&local.y> .908&&local.y<1.18&&c.r>c.b*1.14)c=float3(.21,.27,.34);
  if(_Role< -1.5)c=float3(.12,.073,.054)+min(.14,dot(c,float3(.38,.46,.16))*.47)*float3(1,.77,.63);
  if(_Role<-.5){
     float key=saturate(dot(n,normalize(float3(-.52,.78,.67))));
@@ -242,6 +241,12 @@ fixed4 frag(pixel i):SV_Target{
  float edgeLight=pow(1-saturate(dot(n,v)),3);
  c=c*light+edgeLight*(preview?.042:.021);
  if(_Kind==10)c+=float3(.83,.026,.011)*tailLamp;
+ if(_Kind==11){
+    float mould=grain(uv*16)*.65+grain(uv*90)*.35;
+    c=lerp(c*float3(.82,1.1,.74),float3(.21,.305,.16),smoothstep(.51,.72,mould));
+ }
+ if(_Kind==12)c=lerp(c*1.26,float3(.68,.812,.89),.06+.16*smoothstep(.5,.86,grain(uv*220)));
+ if(_Kind==13)c=c*1.56+float3(.082,.087,.091)*pow(saturate(dot(n,normalize(v+float3(-.36,.63,.48)))),9);
  if(_Kind==6)c=_Color.rgb;
  if(_Kind==8)c+=(preview?1:.6)*(.28*edgeLight+.14*pow(abs(dot(reflect(v,n),normalize(float3(.2,1,-.3)))),8));
  if(_Kind==9){

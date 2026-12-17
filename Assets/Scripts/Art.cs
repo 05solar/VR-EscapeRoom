@@ -78,7 +78,14 @@ public partial class Spring {
                         Drawers(a,V(w/n,.85f,d),parent:Node(t,V(x,0,0)));
                     }else Cabinet(a,V(w/n,.85f,d),x,i);
                 }
-                B(t,0,h-.028f,0,w+.04f,.056f,d+.02f,"757976");
+                if(style=="prep"){
+                    // Leave a cutout inside the rim of the inset sink.
+                    float edge=w*.5f+.02f;
+                    void Slab(float a,float b,float z,float depth)=>B(t,(a+b)*.5f,h-.028f,z,b-a,.056f,depth,"757976");
+                    Slab(-edge,.81f,0,d+.02f);
+                    Slab(1.67f,edge,0,d+.02f);
+                    foreach(int side in new[]{-1,1})Slab(.81f,1.67f,side*.298f,.114f);
+                }else B(t,0,h-.028f,0,w+.04f,.056f,d+.02f,"757976");
                 return true;
             }
             case "wardrobe":

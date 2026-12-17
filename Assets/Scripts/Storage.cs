@@ -70,10 +70,30 @@ public partial class Spring {
             }
         }
     }
-    void Cabinet(Prop a,Vector3 size,float x,int index){
+    Mesh upperCabinet;
+    void Cabinet(Prop a,Vector3 size,float x,int index,bool wallMounted=false){
         const string key="modern_wooden_cabinet";
         var t=Node(a.transform,V(x,0,0));
-        var scale=Art(t,key+"@0",Vector3.zero,size).localScale;
+        var body=Art(t,key+"@0",Vector3.zero,size);
+        var scale=body.localScale;
+        if(wallMounted){
+            // Remove the base legs on the wall-mounted copy only.
+            const float baseHeight=.13428f;
+            var filter=body.GetComponent<MeshFilter>();
+            if(!upperCabinet){
+                upperCabinet=Instantiate(filter.sharedMesh);
+                var vertices=upperCabinet.vertices;
+                var triangles=upperCabinet.triangles;
+                var keep=new List<int>();
+                for(int i=0;i<triangles.Length;i+=3){
+                    if(vertices[triangles[i]].y<baseHeight && vertices[triangles[i+1]].y<baseHeight && vertices[triangles[i+2]].y<baseHeight)continue;
+                    for(int j=0;j<3;j++)keep.Add(triangles[i+j]);
+                }
+                upperCabinet.triangles=keep.ToArray();
+            }
+            filter.sharedMesh=upperCabinet;
+            t.localPosition-=Vector3.up*(baseHeight*scale.y);
+        }
         for(int i=1;i<=2;i++){
             float side=i==1?1:-1;
             var door=Node(t,Vector3.Scale(scale,V(side*1.19f,.164f,.23f)));
@@ -107,13 +127,8 @@ public partial class Spring {
             float y=j==3?1.62f:.31f+.334f*j;
             B(t,0,y,-.093f,.764f,.024f,.35f,Glass);
             B(t,0,y,.082f,.768f,.034f,.026f,White);
-            for(int k=0;k<(j==1?3:2);k++){
-                float x=-.24f+.123f*k+j*.059f;
-                Rod(t,x,y+.1f,-.12f,.09f,.176f,j==0?Green:j==1?Red:Cream);
-                Rod(t,x,y+.106f,-.12f,.091f,.087f,j==1?Cream:Green);
-                Rod(t,x,y+.192f,-.12f,.084f,.014f,Steel);
-            }
         }
+        StockFridge(t);
         B(t,.31f,1.15f,-.253f,.052f,.175f,.035f,Lamp);
     }
 }

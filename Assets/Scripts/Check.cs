@@ -332,6 +332,70 @@ public partial class Spring {
         AssertRoom(!fallingWater.gameObject.activeSelf,"water stopped");
         Debug.Log("BATHROOM CHECK COMPLETE "+(home?"home":"house"));
     }
+    bool samplingMeal;
+    IEnumerator CheckMeals(){
+        samplingMeal=true;
+        var original=JsonUtility.ToJson(r);
+        IEnumerator TryMeal(string id,int hero){
+            var food=portions.Find(f=>f.id==id);
+            r.hero=hero;r.energy=0;r.since=-4;Hands();Sync();
+            var from=V(5.5f,0,8.21f);
+            var view=Quaternion.LookRotation(food.hit.bounds.center-from-Vector3.up*1.59f).eulerAngles;
+            Place(from,view.y,Mathf.DeltaAngle(0,view.x));Physics.SyncTransforms();
+            Walk(0,true);AssertRoom(panel=="meal"&&meal==food,"eat "+id);
+            if(panel!="meal")yield break;
+            mealTime=.33f;yield return Shot("Lift"+hero+id);
+            mealTime=.775f;yield return Shot("Bite"+id);
+            if(ill)yield return Shot("Burger"+hero);
+            if(id=="soda1"){mealTime=1.62f;yield return Shot("Chug");AssertRoom(gulps==3,"three gulps");}
+            if(ill){
+                foreach(float t in new[]{1.84f,2.65f,3.88f,4.91f,5.99f,7.44f,8.06f,9.15f}){
+                    mealTime=t;yield return Shot("Sick"+hero+"_"+Mathf.RoundToInt(t*100));
+                }
+                AssertRoom(r.Has("bath")&&relieved&&flushed&&seated,"bathroom sequence");
+            }
+            mealTime=10;yield return null;yield return null;
+            AssertRoom(panel==""&&r.Has(id)&&!food.gameObject.activeSelf,"consumed "+id);
+            float expected=Run.Max[hero]*(ill?0:food.kind==MealKind.Soda?1:.1f);
+            AssertRoom(Mathf.Abs(r.energy-expected)<.01f&&subtitle==reactions[ill?3:(int)food.kind],"food effect "+id);
+            if(ill)AssertRoom(Vector3.Distance(body.position,V(2.12f,0,8.62f))<.06f&&duck==0,"toilet return");
+            yield return Shot("Ate"+id);
+        }
+        yield return TryMeal("soda1",1);
+        yield return TryMeal("soda2",0);
+        yield return TryMeal("soda0",3);
+        yield return TryMeal("frozen0",2);
+        yield return TryMeal("badBurger",3);
+        LoadRun(JsonUtility.FromJson<Run>(JsonUtility.ToJson(r)));
+        AssertRoom(!portions.Exists(f=>r.Has(f.id))&&portions.Count==3,"saved food");
+        LoadRun(JsonUtility.FromJson<Run>(original));
+        yield return TryMeal("frozen1",0);
+        yield return TryMeal("badBurger",0);
+        LoadRun(JsonUtility.FromJson<Run>(original));
+        // Real time, including automatic doors, sound cues and the end of the cutaway.
+        samplingMeal=false;
+        r.hero=1;r.energy=48;Hands();Sync();
+        r.flags.Remove("bath");Sync(true);
+        Eat(portions.Find(f=>f.kind==MealKind.Spoiled));
+        float start=Time.realtimeSinceStartup;
+        IEnumerator Until(float time){
+            while(panel=="meal"&&mealTime<time&&Time.realtimeSinceStartup-start<14)yield return null;
+        }
+        yield return Until(5.02f);
+        AssertRoom(props["bath"].progress==1,"bathroom open before arrival");
+        yield return Until(5.82f);yield return Shot("BathroomRun");
+        yield return Until(7.35f);
+        AssertRoom(lidOpen==1&&raised,"seat open before sitting");
+        yield return Shot("BathroomSit");
+        yield return Until(9.02f);yield return Shot("BathroomRelief");
+        yield return Until(10);
+        AssertRoom(panel==""&&r.energy==0&&r.held=="야구방망이"&&r.Has("badBurger")&&!raised,"real time return");
+        LoadRun(JsonUtility.FromJson<Run>(original));
+        Eat(portions.Find(f=>f.kind==MealKind.Spoiled));FinishMeal();
+        AssertRoom(r.energy==0&&r.Has("badBurger")&&panel==""&&r.Has("bath"),"skip applies effect");
+        LoadRun(JsonUtility.FromJson<Run>(original));
+        Debug.Log("FOOD CHECK COMPLETE");
+    }
     IEnumerator CheckRoom(){
         cam.targetTexture=new RenderTexture(1056,594,24);
         canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=cam;canvas.planeDistance=.044f;
@@ -368,7 +432,13 @@ public partial class Spring {
         for(int h=0;h<4;h++){
             r.Choose(h);r.phase="forest";LoadRun(r);
             Place(V(0,0,1),0);walk=1;yield return Shot("Walk"+h);
-            if(h==0)yield return InspectEasy();
+            if(h==0){
+                yield return InspectEasy();
+                foreach(var rFigure in robes){
+                    var actor=rFigure.GetComponent<Actor>();
+                    AssertRoom(actor.bone[4].Find("Hood and mask/Full mask")&&rFigure.Find("Robe"+actor.role),"forest costume");
+                }
+            }
             for(int j=0;j<2;j++){
                 var hand=palms[j];
                 if(h==0){
@@ -387,7 +457,8 @@ public partial class Spring {
             }
             two=false;r.held="";
             r.phase="abduct";ResetView();StartFilm();
-            elapsed=1.34f;Abduction(elapsed);yield return Shot("Approach"+h);
+            if(h==0){elapsed=-2;Movie(0);yield return Shot("Message");}
+            elapsed=1.34f;Movie(0);yield return Shot("Approach"+h);
             elapsed=AmbushLead+.56f;Abduction(elapsed);yield return Shot("Fall"+h);
             AssertRoom(!filmProp.gameObject.activeSelf&&filmCue,"ambush cue "+h);
             if(h==0){
@@ -415,7 +486,34 @@ public partial class Spring {
                 cam.aspect=ratio;
             }
         }
-        BeginTV();yield return Shot("TV");AssertRoom(studio&&studio.gameObject.activeInHierarchy&&presenter&&signal.IsCreated(),"TV actor feed");elapsed=4;yield return Shot("TV2");Play();AssertRoom(!studio.gameObject.activeSelf,"TV stops");yield return Shot("Living");
+        BeginTV();yield return Shot("TV");
+        var broadcastView=eye.rotation;
+        AssertRoom(studio&&studio.gameObject.activeInHierarchy&&presenter&&signal.IsCreated(),"TV actor feed");
+        AssertRoom(studio.GetComponentsInChildren<Actor>(true).Length==1,"single TV presenter");
+        AssertRoom(presenter.bone[4].Find("Hood and mask/Full mask")&&presenter.transform.Find("Robe"+presenter.role),"studio costume");
+        elapsed=4;yield return Shot("TV2");
+        RenderTexture.active=signal;
+        var feed=new Texture2D(signal.width,signal.height,TextureFormat.RGB24,false);
+        feed.ReadPixels(new Rect(0,0,signal.width,signal.height),0,0);feed.Apply();RenderTexture.active=null;
+        File.WriteAllBytes("Logs/MaskedCast.png",feed.EncodeToPNG());Destroy(feed);
+        for(int i=1;i<=8;i++){
+            elapsed=nextLine+.01f;Movie(0);
+            AssertRoom(r.phase=="tv"&&subIndex==i&&voice.clip==script["tv"+i].clip,"TV dialogue "+i);
+            AssertRoom(Quaternion.Angle(eye.rotation,broadcastView)<.05f,"fixed PC broadcast view");
+        }
+        elapsed=nextLine+.01f;Movie(0);
+        AssertRoom(r.phase=="play"&&!studio.gameObject.activeSelf,"TV stops");yield return Shot("Living");
+        var startView=eye.rotation;
+        for(int sweep=0;sweep<100;sweep++){
+            LookPC(135,57);LookPC(135,-57);
+            LookPC(45,-57);LookPC(45,57);
+            AssertRoom(Mathf.Abs(eye.right.y)<.00001f&&Quaternion.Angle(startView,eye.rotation)<.05f,"level PC view after full turns");
+        }
+        LookPC(90,200);
+        AssertRoom(r.pitch==82&&Mathf.Abs(eye.right.y)<.00001f&&eye.up.y>0,"PC pitch limit");
+        LookPC(-90,-400);
+        AssertRoom(r.pitch==-82&&Mathf.Abs(eye.right.y)<.00001f&&eye.up.y>0,"PC reverse pitch limit");
+        Debug.Log("PC CAMERA CHECK COMPLETE");
         Place(V(5.03f,0,5.31f),48,0);yield return Shot("HallNorth");
         Place(V(10.9f,0,6.67f),248,0);yield return Shot("HallSouth");
         Place(V(1.6f,0,1.33f),180,14);Walk(0,true);AssertRoom(!r.Has("front")&&panel=="key","locked front door");Show("");
@@ -432,6 +530,14 @@ public partial class Spring {
         OpenPuzzle(1);yield return Shot("Puzzle");Show("");
         yield return DeviceChecks();
         Place(V(6.42f,0,7.52f),0,12);yield return Shot("Kitchen");
+        Place(V(6.18f,0,9.13f),-61,6);yield return Shot("KitchenWest");
+        Place(V(6.24f,0,9.98f),-15,14);yield return Shot("KitchenSink");
+        var upperDoors=leaves.FindAll(l=>l.owner.id.StartsWith("upperKitchen"));
+        AssertRoom(upperDoors.Count==6,"kitchen cupboard doors");
+        var pair=upperDoors.FindAll(l=>l.owner.id=="upperKitchen2");
+        foreach(var door in pair){Toggle(door);Slide(door,1);}
+        Place(V(6.53f,0,10.23f),0,-9);yield return Shot("KitchenCupboard");
+        foreach(var door in pair){Toggle(door);Slide(door,1);}
         r.Take("야구방망이");Sync();Place(V(5.48f,0,8.21f),-90,0);Physics.SyncTransforms();
         Walk(0,true,true);AssertRoom(target is Leaf&&r.cool==0,"armed freezer priority");
         MoveDoors(1);Physics.SyncTransforms();yield return Shot("Freezer");
@@ -439,6 +545,7 @@ public partial class Spring {
         Walk(0,true);MoveDoors(1);Physics.SyncTransforms();yield return Shot("Fridge");
         AssertRoom(leaves.FindAll(l=>l.owner.id=="fridge"&&l.open).Count==2,"both fridge doors");
         Bend(1,true);AssertRoom(eye.localPosition.y>1.5f,"stand");
+        yield return CheckMeals();
         int count=0;
         foreach(var leaf in leaves){
             if(leaf.p>0){AssertRoom(Locked(leaf),"lock "+leaf.id);continue;}
@@ -479,15 +586,44 @@ public partial class Spring {
         OptionsMenu();float paused=r.left;r.lift=0;yield return Shot("Settings");AssertRoom(paused==r.left&&r.lift==0,"settings pause");Show("");
         r.left=.01f;yield return new WaitForSeconds(.1f);yield return Shot("Fail");
         if(r.phase!="end")Debug.LogError("Timeout");
+        elapsed=2.73f;Movie(0);yield return Shot("BasementMist");
+        AssertRoom(eye.position.y<0&&haze&&world.name=="house","mist stays in basement");
         PathTest();
+        foreach(var spoken in script)AssertRoom(spoken.Value.clip,"missing dialogue "+spoken.Key);
         for(int h=0;h<4;h++)for(int f=0;f<2;f++){
             var end=new Run();end.Choose(h);end.Begin();LoadRun(end);
-            if(h==3)r.Take("녹음테이프");
-            r.left=f==1?0:1491;r.Finish(f==1?"시간 초과":"현관");End();elapsed=5.4f;Movie(0);
-            yield return Shot("End"+h+"-"+f);
-            elapsed=15;Movie(0);AssertRoom(r.phase=="result","end");
+            if(h==3||h==1)r.Take("녹음테이프");
+            if(h>=2)r.Mark("done11");
+            r.left=f==1?0:1491;r.Finish(f==1?"시간 초과":h%2==0?"현관":"지하 운반문");End();
+            if(f==1){
+                elapsed=2.45f;Movie(0);if(h==0)yield return Shot("Mist");
+                elapsed=7.22f;Movie(0);yield return Shot("Pier"+h);
+                AssertRoom(shoreBuilt&&heroBody.gameObject.activeSelf&&cuffs&&robes.Length==3,"pier cast");
+                elapsed=10.71f;Movie(0);if(h==1)yield return Shot("Dock");
+                elapsed=11.95f;Movie(0);yield return Shot("Throw"+h);
+                elapsed=12.59f;Movie(0);if(h==0)yield return Shot("Splash");
+                AssertRoom(impact,"water cue");
+                elapsed=17;Movie(0);if(h==1)yield return Shot("NextRequest");
+            }else{
+                elapsed=2;Movie(0);if(h==0)yield return Shot("Promise");
+                elapsed=9;Movie(0);yield return Shot("End"+h+"-"+f);
+                elapsed=20;Movie(0);yield return Shot("Record"+h);
+                elapsed=25.6f;Movie(0);if(h==3)yield return Shot("Reunion");
+            }
+            elapsed=(f==1?FailureLength:SuccessLength)+.1f;Movie(0);
+            AssertRoom(r.phase=="result"&&!filmMode&&!voice.isPlaying,"end");
         }
         yield return Shot("Result");
+        Retry();Show("bag");r.left=.001f;yield return new WaitForSeconds(.15f);
+        AssertRoom(r.phase=="end"&&panel==""&&haze,"timeout closes bag");
+        xrSkip=true;skip=.98f;Movie(.03f);xrSkip=false;
+        AssertRoom(r.phase=="result"&&!haze&&!voice.isPlaying&&!cinemaSound.isPlaying,"skip during gas");
+        Retry();r.left=0;r.Finish("시간 초과");End();elapsed=7.1f;Movie(0);
+        xrSkip=true;skip=.98f;Movie(.03f);xrSkip=false;
+        AssertRoom(r.phase=="result"&&!lakeRoot.gameObject.activeSelf&&!filmMode,"skip at pier");
+        r=new Run();r.Choose(1);BeginTV();xrSkip=true;skip=.98f;Movie(.03f);xrSkip=false;
+        AssertRoom(r.phase=="play"&&r.left==1800&&!voice.isPlaying,"skip TV");
+        Debug.Log("STORY CHECK COMPLETE");
         Retry();Collect("방송 엽서");ToggleBag();yield return Shot("Bag");ToggleBag();
         Collect("태엽축");AssertRoom(pickupText=="태엽축을 획득했다.","item particle");
         pickupTime=0;Collect("태엽축");AssertRoom(!ShowPickupNotice,"duplicate notice");
@@ -496,6 +632,72 @@ public partial class Spring {
         yield return Shot("BroadcastReward");CheckOutlinedLabels(tn-2,"reward");
         ToggleBag();AssertRoom(panel=="bag"&&selected=="방송 메모","broadcast selection");
         Debug.Log("PICKUP CHECK COMPLETE");
+        yield return CheckXRComfort();
         Debug.Log("ROOM CHECK COMPLETE");Application.Quit();
+    }
+    IEnumerator CheckXRComfort(){
+        // Exercise the same movement code without requiring a connected headset.
+        Retry();cfg.ComfortDefaults();ResetXRMove();
+        OptionsMenu();tab=4;yield return Shot("VRSettings");Show("");
+        var priorMask=cam.cullingMask;filmMode=true;
+        IsolateScreen(cam);
+        AssertRoom((cam.cullingMask&1)==0&&(cam.cullingMask&(1<<5))!=0,"VR cinema isolates scenery");
+        RestoreScene(cam);filmMode=false;
+        AssertRoom(cam.cullingMask==priorMask,"VR cinema restores view");
+        Place(V(6.4f,0,6),90);Physics.SyncTransforms();
+        var start=body.position;
+        void Frames(Vector2 axis,float turn=0,int count=30){
+            for(int i=0;i<count;i++)DriveXR(.01f,axis,turn,false);
+        }
+        Frames(Vector2.up);
+        AssertRoom(body.position==start,"VR neutral input after menu");
+        Frames(Vector2.zero);
+        Frames(Vector2.up,0,6);
+        AssertRoom(body.position==start&&BlinkAlpha>0,"VR fade before step");
+        Frames(Vector2.up,0,3);
+        AssertRoom(BlinkAlpha>.99f&&body.position.x>start.x+.8f,"VR relocate while hidden");
+        var landed=body.position;
+        Frames(Vector2.up);Frames(Vector2.up*.49f);Frames(Vector2.up);
+        AssertRoom(body.position==landed,"VR no repeated step");
+        Frames(Vector2.zero);
+        var head=V(.33f,1.76f,.18f);
+        SetOrigin(Vector3.up*1.59f,true);SetHeadPose(head,Quaternion.Euler(21,14,18));
+        var view=eye.position;
+        AssertRoom(Vector3.Distance(eye.localPosition,head)<.001f,"VR head translation");
+        Frames(Vector2.zero,1);Frames(Vector2.zero,1);
+        SetHeadPose(head,Quaternion.Euler(21,14,18));
+        AssertRoom(Mathf.Abs(r.yaw-120)<.01f&&(eye.position-view).magnitude<.001f,"VR turn about leaned head");
+        Frames(Vector2.zero);
+        DriveXR(.01f,Vector2.zero,0,true);Frames(Vector2.zero);
+        AssertRoom(duck==1&&Mathf.Abs(eye.position.y-view.y+.7f)<.001f,"VR blink crouch");
+        DriveXR(.01f,Vector2.zero,0,true);Frames(Vector2.zero);
+        AssertRoom(duck==0&&(eye.position-view).magnitude<.001f,"VR stand");
+        cfg.teleport=false;cfg.turn=2;
+        Frames(Vector2.up*.15f,.13f);
+        AssertRoom(body.position==landed&&Mathf.Abs(r.yaw-120)<.01f,"VR stick dead zone");
+        Frames(Vector2.zero,1);AssertRoom(edgeGoal>.99f&&r.yaw>130,"VR smooth turn shade");
+        Frames(Vector2.zero);AssertRoom(edgeGoal==0,"VR clear at rest");
+        var beforeMove=body.position;
+        Frames(Vector2.up,0,20);
+        AssertRoom(Mathf.Abs((body.position-beforeMove).magnitude-.25f)<.025f,"VR smooth walk speed");
+        cfg.ComfortDefaults();
+        Place(V(1.6f,0,.66f),180);Physics.SyncTransforms();
+        Frames(Vector2.up);AssertRoom(body.position.z>.1f,"VR closed front door");
+        r.Mark("stairs");MoveDoors(1);
+        Place(V(12.83f,0,9),90);Physics.SyncTransforms();Frames(Vector2.zero);Frames(Vector2.up);
+        AssertRoom(Mathf.Abs(body.position.y+1.4f)<.02f,"VR upper flight");
+        Place(V(15.27f,-1.4f,10.9f),-90);Physics.SyncTransforms();Frames(Vector2.zero);Frames(Vector2.up);
+        AssertRoom(Mathf.Abs(body.position.y+2.8f)<.02f,"VR lower flight");
+        Frames(Vector2.zero);Frames(Vector2.down);
+        AssertRoom(Mathf.Abs(body.position.y+1.4f)<.02f,"VR return to landing");
+        Place(V(15.27f,-1.4f,9),-90);Physics.SyncTransforms();Frames(Vector2.zero);Frames(Vector2.up);
+        AssertRoom(Mathf.Abs(body.position.y)<.02f,"VR return upstairs");
+        Place(V(6.42f,0,7.52f),0,12);CreateComfortScreen();
+        AssertRoom(comfortMat.shader.isSupported,"VR mask shader");
+        SetXRMask(0,1);yield return Shot("VRVignette");
+        SetXRMask(1,0);yield return Shot("VRBlink");
+        SetXRMask(0,0);yield return Shot("VRRest");
+        AssertRoom(!comfortScreen.enabled,"VR clear screen");
+        Debug.Log("VR COMFORT CHECK COMPLETE");
     }
 }

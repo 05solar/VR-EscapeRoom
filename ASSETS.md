@@ -18,6 +18,17 @@
 [plastic_crate_02](https://polyhaven.com/a/plastic_crate_02) | Fabi_G | CC0 1.0
 [barrel_03](https://polyhaven.com/a/barrel_03) | Serhii Khromov | CC0 1.0
 [small_oil_can_01](https://polyhaven.com/a/small_oil_can_01) | Raven van de Werken | CC0 1.0
+[countertop-microwave-oven](https://mint.gg/free-3d-models/countertop-microwave-oven) | Mint | CC0 1.0
+[drip-coffee-maker](https://mint.gg/free-3d-models/drip-coffee-maker) | Mint | CC0 1.0
+[electric-kettle](https://mint.gg/free-3d-models/electric-kettle) | Mint | CC0 1.0
+[enameled-dutch-oven](https://mint.gg/free-3d-models/enameled-dutch-oven) | Mint | CC0 1.0
+[ceramic-cereal-bowl](https://mint.gg/free-3d-models/ceramic-cereal-bowl) | Mint | CC0 1.0
+[white-porcelain-dinner-plate](https://mint.gg/free-3d-models/white-porcelain-dinner-plate) | Mint | CC0 1.0
+[hardwood-cutting-board](https://mint.gg/free-3d-models/hardwood-cutting-board) | Mint | CC0 1.0
+[stainless-steel-kitchen-sink](https://mint.gg/free-3d-models/stainless-steel-kitchen-sink) | Mint | CC0 1.0
+[red-aluminum-soda-can](https://mint.gg/free-3d-models/red-aluminum-soda-can) | Mint | CC0 1.0
+[whole-pepperoni-pizza](https://mint.gg/free-3d-models/whole-pepperoni-pizza) | Mint | CC0 1.0
+[classic-cheeseburger](https://mint.gg/free-3d-models/classic-cheeseburger) | Mint | CC0 1.0
 [compact-cargo-van](https://mint.gg/free-3d-models/compact-cargo-van) | Mint | CC0 1.0
 [closed-fist-hand](https://mint.gg/free-3d-models/closed-fist-hand) | Mint | CC0 1.0
 [aa-battery](https://mint.gg/free-3d-models/aa-battery) | Mint | CC0 1.0
@@ -129,7 +140,7 @@ Mint의 Schoolgirl in Uniform, Female Bodybuilder Character, Man in Varsity Jack
 
 ## 방송과 메모
 
-Mint의 Factory Worker Character에 회색 작업복 음영과 반가면을 적용하고 몸과 머리, 턱의 움직임을 추가했습니다.
+숲의 세 인물과 TV에 혼자 등장하는 진행자는 같은 전신 리그를 사용합니다. 원본 모델에서 머리 부분을 제외하고 얼굴 전체를 가리는 가면과 후드, 어깨 망토와 긴 로브를 제작했습니다. 의상에는 Mint의 Black Hooded Cloak 원단 텍스처를 사용했습니다.
 
 손글씨에는 NHN Corporation의 [나눔손글씨 펜](https://github.com/google/fonts/tree/main/ofl/nanumpenscript)을 사용했습니다. SIL Open Font License 1.1 전문은 배포 폴더의 NoteLicense.txt에 있습니다.
 

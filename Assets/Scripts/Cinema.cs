@@ -63,7 +63,7 @@ public partial class Spring {
             mount.localScale=V(f*k,f,f);
             palms[j]=Art(mount,"human-hand-model",V(0,-.012f,-.092f),V(.11f,.222f,.088f));
             FitPalm(palms[j]);palms[j].localRotation=Quaternion.LookRotation(Vector3.down,Vector3.forward);
-            grips[j]=Art(mount,"hand-gripping-pose",V(-.014f,.003f,-.117f),V(.113f,.17f,.086f));
+            grips[j]=Art(mount,"hand-gripping-pose",V(-.004f,.003f,-.116f),V(.107f,.172f,.088f));
             FitGrip(grips[j]);grips[j].localRotation=Quaternion.LookRotation(Vector3.left,Vector3.forward);
             var sleeve=sleeves[j]=Node(t,Vector3.zero);
             if(r.hero==1){
@@ -88,16 +88,27 @@ public partial class Spring {
         }
     }
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+    float HandGap()=>r.hero==0?EasySpacing:.108f*grips[0].parent.localScale.y;
     void UpdateHands(){
         bool armed=r.held=="야구방망이",both=armed&&(swingAge<.48f?strongSwing:two);
-        if(vr)HandXR();
+        if(vr){
+            HandXR();
+            if(r.hero!=0){
+                joinGrip=Mathf.MoveTowards(joinGrip,both?1:0,Time.unscaledDeltaTime*9);
+                float blend=Ease(0,1,joinGrip);
+                offHand.position=Vector3.Lerp(offHand.position,handRig.position-handRig.up*HandGap(),blend);
+                offHand.rotation=Quaternion.Slerp(offHand.rotation,handRig.rotation,blend);
+            }
+        }
         else{
             float t=swingAge,bob=.013f*Mathf.Sin(walk*5)+.003f*Mathf.Sin(elapsed*2.4f);
             Vector3 ready=V(.218f,(r.hero==3?-.194f:-.17f)+bob,.399f);
             var rot=Quaternion.Euler(r.hero==3?33:22,0,-9);
             joinGrip=Mathf.MoveTowards(joinGrip,both?1:0,testing?1:Time.unscaledDeltaTime*(swingAge<.2f?14:6));
             float weight=Ease(0,1,joinGrip);
-            ready+=V(-.106f,.105f,.058f)*weight;
+            float breath=Mathf.Sin(elapsed*2.4f);
+            ready+=V(-.128f,.083f,.064f)*weight+V(.004f*Mathf.Sin(elapsed*1.2f),0,.004f*breath);
+            rot*=Quaternion.Euler(1.15f*breath,0,-4*weight+.75f*Mathf.Sin(elapsed*1.2f));
             var pos=ready;
             if(armed&&t<.54f){
                 var rear=V(.31f,-.093f,.221f);var cock=Quaternion.Euler(-26,0,-29);
@@ -116,23 +127,25 @@ public partial class Spring {
             handRig.localPosition=armed?pos:V(.213f,-.18f+bob,.407f+.028f*Mathf.Cos(walk*5));
             handRig.localRotation=armed?rot:Quaternion.Euler(pose);
             var freePos=V(-.213f,-.182f-bob-(armed?.09f*Mathf.Sin(Mathf.PI*Mathf.Clamp01(t/.49f)):0),.407f-.028f*Mathf.Cos(walk*5));
-            offHand.localPosition=Vector3.Lerp(freePos,pos-rot*Vector3.up*(r.hero==0?EasySpacing:.094f),weight);
+            float reach=Mathf.Sin(Mathf.PI*weight);
+            offHand.localPosition=Vector3.Lerp(freePos,pos-rot*Vector3.up*HandGap(),weight)+V(-.016f,.034f,.046f)*reach;
             offHand.localRotation=Quaternion.Slerp(Quaternion.Euler(pose.x,-pose.y,-pose.z),rot,weight);
         }
         if(r.hero==0){MoveEasyHands(armed,both);return;}
         for(int j=0;j<2;j++){
-            bool grip=j==0?r.held!="":vr?both:joinGrip>.46f;
+            bool grip=j==0?r.held!="":joinGrip>.64f;
             var t=j==0?handRig:offHand;
             palms[j].gameObject.SetActive(!grip);grips[j].gameObject.SetActive(grip);
             int side=(j==0?1:-1)*(vr&&cfg.left?-1:1);
-            var elbow=eye.TransformPoint(V(side*.305f,-.362f,.031f));
+            var elbow=eye.TransformPoint(V(side*(.305f+.046f*joinGrip),-.362f,.031f));
             if(grip){
                 var at=grips[j].parent;
-                var axis=Vector3.Slerp(Vector3.ProjectOnPlane(t.position-elbow,t.up),t.position-elbow,.33f);
-                if(axis.sqrMagnitude>.00001f)at.rotation=Quaternion.LookRotation(axis,t.up)*Quaternion.Euler(0,side*14,0);
-            }else grips[j].parent.localRotation=Quaternion.identity;
+                // Rotate the hand around the shared prop axis without tipping the fingers away.
+                var axis=Vector3.ProjectOnPlane(t.position-elbow,t.up);
+                if(axis.sqrMagnitude>.00001f)at.rotation=Quaternion.LookRotation(axis,t.up)*Quaternion.Euler(0,-side*18,0);
+            }else grips[j].parent.localRotation=j==1?Quaternion.Euler(0,-side*32*Ease(.1f,.7f,joinGrip),-side*56*Ease(.1f,.68f,joinGrip)):Quaternion.identity;
             var wrist=grip?grips[j].TransformPoint(V(.04f,.46f,-.178f)):palms[j].TransformPoint(V(0,.31f,0));
-            if(grip)wrist-=grips[j].parent.forward*.004f;
+            if(grip)wrist-=grips[j].parent.forward*.013f;
             var arm=sleeves[j];arm.position=wrist;
             arm.rotation=Quaternion.LookRotation(Vector3.Cross(eye.right,elbow-wrist),(elbow-wrist).normalized);
             arm.localScale=V(1,vr?1:Mathf.Clamp((elbow-wrist).magnitude/.32f,.8f,1.58f),1);
@@ -190,47 +203,44 @@ public partial class Spring {
         heroBody.gameObject.SetActive(true);
         BeginAmbush();
         foreach(var a in robes)a.gameObject.SetActive(true);
-        Vector3 p=V(-3.18f,1.62f,3.42f);
-        if(vr){
-            filmMode=true;pin=true;
-            if(!filmRT){
-                filmRT=new RenderTexture(1280,720,24);
-                filmCam=Node(null,p).gameObject.AddComponent<Camera>();filmCam.stereoTargetEye=StereoTargetEyeMask.None;filmCam.targetTexture=filmRT;
-            }
-            filmCam.clearFlags=CameraClearFlags.SolidColor;filmCam.backgroundColor=cam.backgroundColor;
-            filmCam.enabled=true;filmCam.transform.LookAt(V(0,.79f,5.24f));
-        }else {Place(p,90);eye.LookAt(V(0,.79f,5.24f));}
-        Abduction(0);
+        EnableScreen();elapsed=-6.52f;player.enabled=false;
+        MessageShot(elapsed);
     }
-    string EndingTitle()=> (r.result=="시간 초과"?new[]{"두 번째 세트","우천 순연","재시험","추가 심사"}:new[]{"셋이었지?","연장전","다음 수업","신고 접수"})[r.hero];
+    bool Tape=>r.bag.Contains("녹음테이프");
+    string EndingTitle(){
+        if(r.result=="시간 초과")return "다음 사연";
+        if(Tape&&r.Done(11))return "두 사람의 귀가";
+        if(Tape)return "두 번 천천히, 한 번 빨리";
+        if(r.Done(11))return "막내의 신청곡";
+        return new[]{"벗어 둔 가면","마지막 캐치볼","빈자리","끊지 마세요"}[r.hero];
+    }
     void Movie(float dt){
         skip=Input.GetKey(KeyCode.Space)||xrSkip?skip+dt:0;
         bool jump=skip>=1;
         if(r.phase=="abduct"){
-            Abduction(elapsed);
-            if(jump||elapsed>=AmbushLead+6.7f){filmMode=false;if(filmCam)filmCam.enabled=false;BeginTV();}
+            if(elapsed<0)MessageShot(elapsed);
+            else{
+                foreach(var actor in robes)if(!actor.gameObject.activeSelf)actor.gameObject.SetActive(true);
+                Abduction(elapsed);
+                Cue(2,1.81f,"van");Cue(3,4.52f,"twin");
+            }
+            if(jump||elapsed>=AmbushLead+6.7f)BeginTV();
         }else if(r.phase=="tv"){
-            if(!vr&&elapsed>.6f){eye.Rotate(-Input.GetAxis("Mouse Y"),Input.GetAxis("Mouse X"),0);}
-            if(jump||VoiceDone()&&subIndex==3){Play();return;}
-            if(VoiceDone())Speak(++subIndex);
+            // Keep the broadcast framed. Mouse look resumes when control returns.
+            if(jump||subIndex==8&&elapsed>=nextLine){Play();return;}
+            if(elapsed>=nextLine){
+                string id="tv"+(++subIndex);
+                nextLine=elapsed+Say(id,true)+.3f;
+            }
         }else if(r.phase=="end"){
             bool fail=r.result=="시간 초과";
-            if(!fail&&subIndex<1){
-                BasePose(heroBody.GetComponent<Actor>(),elapsed,1);
-                heroBody.position=V(0,0,3.8f-elapsed*.32f);
-                for(int i=0;i<3;i++)BasePose(robes[i].GetComponent<Actor>(),elapsed+.3f*i,1);
-                for(int i=0;i<3;i++)robes[i].position=V(.62f*i-.65f,0,6.1f+i*.56f+elapsed*.155f);
+            if(!jump){
+                if(fail)TimeoutFilm(elapsed);else Success(elapsed);
             }
-            if(elapsed>5&&subIndex<1){
-                subIndex=1;LastShot(fail);
-                Tell((fail?new[]{"세 그림자가 한 걸음 물러난다. 다른 쪽 철문이 닫힌다.","방망이 받침에 고무 모형이 놓였다.","우편 투입구에서 ‘재시험’ 봉투가 떨어진다.","수정 후 재제출. 책상 위에 새로 감긴 시계가 놓였다."}:new[]{"우편함의 검은 단추. 발자국은 숲 벤치까지 이어진다.","검은 옷자락이 자갈길 모퉁이로 사라진다.","막차를 탔다. 다음 날에도 어김없이 출석지가 돌아왔다.","공중전화 유리 위로 순찰차 불빛이 번진다."})[r.hero],5);
+            if(jump||elapsed>=(fail?FailureLength:SuccessLength)){
+                StopCinema();r.phase="result";fade=subTime=0;Show("");Save();
+                if(fail)Place(V(3.1f,1.37f,2.55f),-90,5);
             }
-            if(finalLight)finalLight.GetComponent<Renderer>().sharedMaterial=Mat(elapsed%1>.5?"6f64839":"64580ff");
-            if(elapsed>10.1f&&subIndex<2){
-                subIndex=2;
-                Tell(fail?EndingTitle():(r.bag.Contains("녹음테이프")?"[테이프 속 세 사람의 목소리]   ":"")+new[]{"거기 셋, 어디 가?","아직 안 끝났어.","시계를 한 번 보고 노트에 날짜를 적었다.",r.bag.Contains("녹음테이프")?"세 사람 목소리가 여기 녹음돼 있어요.":"숲길 끝집이에요. 세 명이었어요."}[r.hero],4.8f);
-            }
-            if(jump||elapsed>=15){r.phase="result";Show("");Save();}
         }
     }
 }

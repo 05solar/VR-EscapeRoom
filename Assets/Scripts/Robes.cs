@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 public partial class Spring {
     BoneWeight VillainWeight(Vector3 v,int role){
@@ -17,65 +16,118 @@ public partial class Spring {
         if(y<.11f)return Blend(13+j,12+j,Ease(.04f,.10f,y));
         return Blend(12+j,11+j,Ease(.205f,.28f,y));
     }
-    void DressVillain(Actor a,Matrix4x4[] bind){
-        var source=Art(a.transform,"black-hooded-cloak",Vector3.zero,Vector3.one);
-        var cloth=source.GetComponent<MeshRenderer>();cloth.enabled=false;
-        string key="cloak"+a.role;
-        if(!skinned.TryGetValue(key,out var mesh)){
-            mesh=Instantiate(source.GetComponent<MeshFilter>().sharedMesh);
-            float h=mesh.bounds.size.y;
-            var p=mesh.vertices;var w=new BoneWeight[p.Length];
-            for(int i=0;i<p.Length;i++){
-                var u=p[i]/h;
-                float y=u.y;
-                float width=Mathf.Lerp(.155f,.121f,Ease(.07f,.86f,y));
-                float taper=Mathf.Lerp(.23f,.142f,y)+.116f*(1-Ease(.06f,.11f,y));
-                float s=Mathf.Clamp(u.x/taper,-1,1);
-                u.x=s*width;
-                u.z=-.155f+.072f*y+.045f*s*s+u.z*.41f-.047f*(1-y);
-                u.y=Mathf.Lerp(a.role==-2?.26f:.14f,.845f,y);
-                p[i]=u*a.height;
-                w[i]=u.y>.54f?Blend(1,2,Ease(.54f,.72f,u.y)):Blend(0,1,Ease(.46f,.54f,u.y));
-            }
-            mesh.vertices=p;mesh.boneWeights=w;mesh.bindposes=bind;
-            mesh.RecalculateBounds();mesh.RecalculateNormals();mesh.RecalculateTangents();
-            skinned[key]=mesh;
+    readonly Material[] costume=new Material[5];
+    Material Costume(int part){
+        if(!costume[part]){
+            var m=costume[part]=new Material(Resources.Load<Shader>("Regalia"));
+            m.SetFloat("_Part",part);
+            m.SetTexture("_Cloth",Resources.Load<Texture2D>("Art/black-hooded-cloak_Diffuse"));
         }
-        var skin=Node(a.transform,Vector3.zero).gameObject.AddComponent<SkinnedMeshRenderer>();
-        skin.sharedMesh=mesh;skin.bones=a.bone;skin.rootBone=a.bone[0];skin.sharedMaterial=cloth.sharedMaterial;
-        skin.updateWhenOffscreen=true;
-        Destroy(source.gameObject);
-        var hood=Node(a.bone[4],V(0,.05f*a.height,.011f*a.height));
-        hood.localScale=Vector3.one*a.height*(a.role==-2?1.1f:1);
-        hood.gameObject.AddComponent<MeshFilter>().sharedMesh=Hood();
-        hood.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Mat("202328");
+        return costume[part];
     }
-    // Continuous curved opening. The hem turns under at the front to hide the cut edge.
-    Mesh hoodMesh;
-    Mesh Hood(){
-        if(hoodMesh)return hoodMesh;
-        var rings=new[]{
-            V(.062f,.093f,.046f),V(.061f,.096f,.064f),V(.065f,.101f,.073f),
-            V(.068f,.103f,.071f),V(.071f,.107f,.06f),V(.079f,.115f,.026f),
-            V(.083f,.119f,-.026f),V(.072f,.112f,-.065f),V(.044f,.08f,-.089f),
-            V(.021f,.047f,-.097f),V(.001f,.001f,-.105f)
-        };
-        const int n=48;
-        var vertices=new Vector3[n*rings.Length];var uv=new Vector2[vertices.Length];var faces=new List<int>();
-        for(int r=0;r<rings.Length;r++)for(int i=0;i<n;i++){
-            var ring=rings[r];
-            float ang=i*Mathf.PI*2/n,c=Mathf.Cos(ang),s=Mathf.Sin(ang);
-            float fold=.003f*Mathf.Cos(9*ang+r*.19f)*Ease(2,7,r);
-            int j=r*n+i;
-            vertices[j]=V(c*(ring.x+fold)*(1-.14f*s),s*(ring.y+fold),ring.z+s*(.021f-.018f*Ease(4,9,r)));
-            uv[j]=new Vector2((float)i/n,r*.1f);
-            if(r==0)continue;
-            int k=r*n+(i+1)%n;
-            faces.AddRange(new[]{j-n,j,k,k,k-n,j-n});
+    // Garment sections share a seam at the back. All coordinates are fractions of actor height.
+    Mesh Tailor(string key,int nx,int ny,System.Func<float,float,Vector3> point,
+                Actor actor=null,Matrix4x4[] bind=null,System.Func<Vector3,BoneWeight> weight=null){
+        if(skinned.TryGetValue(key,out var cached))return cached;
+        int stride=nx+1;
+        var v=new Vector3[stride*(ny+1)];var uv=new Vector2[v.Length];
+        var tris=new int[6*nx*ny];var w=actor?new BoneWeight[v.Length]:null;
+        int ti=0;
+        for(int y=0;y<=ny;y++)for(int x=0;x<=nx;x++){
+            int i=y*stride+x;
+            float u=(float)x/nx,t=(float)y/ny;
+            uv[i]=new Vector2(u,t);
+            var p=point(u,t);
+            if(actor){w[i]=weight(p);p*=actor.height;}
+            v[i]=p;
+            if(x==0||y==0)continue;
+            tris[ti++]=i-stride-1;tris[ti++]=i-stride;tris[ti++]=i;
+            tris[ti++]=i;tris[ti++]=i-1;tris[ti++]=i-stride-1;
         }
-        hoodMesh=new Mesh{name="Folded hood",vertices=vertices,uv=uv,triangles=faces.ToArray()};
-        hoodMesh.RecalculateNormals();hoodMesh.RecalculateTangents();
-        return hoodMesh;
+        var mesh=new Mesh{name=key,vertices=v,uv=uv,triangles=tris};
+        if(actor){mesh.boneWeights=w;mesh.bindposes=bind;}
+        mesh.RecalculateNormals();mesh.RecalculateBounds();
+        skinned[key]=mesh;return mesh;
+    }
+    void DressVillain(Actor a,Matrix4x4[] bind){
+        string id=a.role.ToString();
+        void Wear(Mesh mesh){
+            var item=Node(a.transform,Vector3.zero);item.name=mesh.name;
+            var skin=item.gameObject.AddComponent<SkinnedMeshRenderer>();
+            skin.sharedMesh=mesh;skin.bones=a.bone;skin.rootBone=a.bone[0];
+            skin.sharedMaterial=Costume(0);skin.updateWhenOffscreen=true;
+        }
+        BoneWeight Torso(Vector3 p){
+            if(p.y<.43f){
+                float side=Mathf.InverseLerp(-.11f,.11f,p.x);
+                float walk=.68f*(1-Ease(.07f,.43f,p.y));
+                return new BoneWeight{boneIndex0=0,weight0=1-walk,boneIndex1=11,weight1=walk*(1-side),boneIndex2=14,weight2=walk*side};
+            }
+            return p.y<.56f?Blend(0,1,Ease(.45f,.56f,p.y)):Blend(1,2,Ease(.56f,.71f,p.y));
+        }
+        Wear(Tailor("Robe"+id,96,42,(u,t)=>{
+            float angle=(u-.5f)*2*Mathf.PI,s=Mathf.Sin(angle),c=Mathf.Cos(angle);
+            float waist=Ease(0,.61f,t),chest=Ease(.61f,.95f,t);
+            float fold=(.011f-.006f*waist)*(Mathf.Sin(16*angle+.9f*t)+.54f*Mathf.Cos(23*angle-2*t));
+            float width=.187f-.07f*waist+.02f*chest-.06f*Ease(.88f,1,t);
+            float depth=.166f-.058f*waist+.008f*chest-.048f*Ease(.88f,1,t);
+            float y=.047f+.764f*t+(.007f*Mathf.Cos(7*angle)+.038f*Mathf.Pow(Mathf.Max(0,c),8))*(1-waist);
+            return V(s*(width+fold),y,c*(depth+fold)-.016f*(1-waist));
+        },a,bind,Torso));
+        // A layered shoulder cape overlaps the collar even when the head turns.
+        Wear(Tailor("Mantle"+id,96,28,(u,t)=>{
+            float angle=(u-.5f)*2*Mathf.PI,c=Mathf.Cos(angle),s=Mathf.Sin(angle);
+            float folds=.005f*Mathf.Sin(14*angle+2*t)+.0035f*Mathf.Cos(25*t+5*Mathf.Abs(s));
+            float taper=Ease(.25f,1,t);
+            float y=.665f+.19f*t-(1-t)*(.071f*c*c+.022f*Mathf.Cos(5*angle));
+            y-=.05f*Mathf.Max(c,0)*Ease(.35f,1,t);
+            y-=.053f*c*c*Mathf.Sin(Mathf.PI*t);
+            return V(s*(.183f-.105f*taper+folds),y,c*(.147f-.1f*taper+folds)-.008f);
+        },a,bind,Torso));
+        foreach(int side in new[]{-1,1}){
+            int joint=side<0?5:8;
+            Wear(Tailor("Cuff"+id+"/"+side,48,26,(u,t)=>{
+                float angle=(u-.5f)*2*Mathf.PI;
+                float radius=.051f+.023f*(1-Ease(0,.49f,t))+.006f*t+.004f*Mathf.Sin(9*angle+t*3)-.033f*Ease(.81f,1,t);
+                return V(side*(.151f-.039f*t)+radius*Mathf.Sin(angle),.485f+.283f*t,
+                    .018f-.048f*t+radius*Mathf.Cos(angle));
+            },a,bind,p=>Blend(joint+1,joint,Ease(.573f,.664f,p.y))));
+        }
+        var head=Node(a.bone[4],V(0,.052f,.009f)*a.height);
+        head.name="Hood and mask";head.localScale=Vector3.one*a.height;
+        void Fit(Mesh mesh,int part){
+            var obj=Node(head,Vector3.zero);obj.name=mesh.name;
+            obj.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+            obj.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Costume(part);
+        }
+        var rings=new[]{
+            V(.053f,.083f,.037f),V(.057f,.087f,.078f),V(.060f,.091f,.087f),
+            V(.065f,.096f,.086f),V(.069f,.1f,.077f),V(.076f,.108f,.047f),
+            V(.085f,.114f,.016f),V(.088f,.115f,-.034f),V(.081f,.105f,-.071f),
+            V(.063f,.092f,-.093f),V(.034f,.059f,-.106f),V(0,0,-.111f)
+        };
+        Fit(Tailor("Folded hood",96,rings.Length-1,(u,t)=>{
+            var ring=rings[Mathf.RoundToInt(t*(rings.Length-1))];
+            float angle=2*Mathf.PI*u,s=-Mathf.Sin(angle),c=Mathf.Cos(angle);
+            float fold=.0034f*Mathf.Sin(11*angle+3*t)*(1-t);
+            return V(c*(ring.x+fold)*(1-.19f*s),s*(ring.y+fold)*(s<0?1.24f:1),
+                ring.z+(.022f*s-.01f*Mathf.Pow(Mathf.Max(0,s),16))*(1-t));
+        }),0);
+        Fit(Tailor("Black lining",48,24,(u,t)=>{
+            float a=u*2*Mathf.PI,b=(t-.5f)*Mathf.PI;
+            return V(.071f*Mathf.Sin(a)*Mathf.Cos(b),.102f*Mathf.Sin(b),.047f*Mathf.Cos(a)*Mathf.Cos(b)-.002f);
+        }),1);
+        Fit(Tailor("Full mask",96,88,(u,t)=>{
+            float y=2*t-1,x=(2*u-1)*Mathf.Sqrt(Mathf.Max(.0001f,1-y*y));
+            float cheek=Mathf.Abs(x);
+            float eye=(cheek-.45f)/.33f,lid=(y-.085f-.21f*(cheek-.45f))/.165f;
+            float hollow=Mathf.Exp(-1.65f*(eye*eye+lid*lid));
+            float nose=.018f*Mathf.Exp(-x*x*39-(y+.16f)*(y+.16f)*9);
+            float z=.082f-.034f*x*x-.019f*y*y-.012f*hollow+nose;
+            z+=.005f*Mathf.Exp(-Mathf.Pow((cheek-.57f)*4,2)-Mathf.Pow((y+.22f)*6,2));
+            z-=.012f*Ease(.926f,1,x*x+y*y);
+            return V(x*.056f*(.70f+.30f*Ease(-.93f,.08f,y)),y*.081f-.003f,z);
+        }),1-a.role);
     }
     // Bend the elbow toward the pole while keeping both bone lengths fixed.
     void ReachPoint(Actor a,int j,Vector3 destination,Vector3 pole,float amount){

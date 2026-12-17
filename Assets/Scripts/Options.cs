@@ -2,7 +2,11 @@ using UnityEngine;
 using System;
 [Serializable] public class Options {
     public int bright=50,quality=1,master=80,dialog=100,fx=80,bgm=60,sens=50,text=0,turn=0,width=1600,height=900;
-    public bool full,toggle,caption=true,soundText,left,teleport,button=true,single;
+    public bool full,toggle,caption=true,soundText,left,teleport=true,button=true,single;
+    public int comfortVersion,vrSpeed=1,vrShade=1;
+    public void ComfortDefaults(){
+        comfortVersion=1;teleport=true;turn=0;vrSpeed=1;vrShade=1;
+    }
     public KeyCode use=KeyCode.X;
 }
 public partial class Spring {
@@ -18,7 +22,7 @@ public partial class Spring {
             case 1:edit.master=80;edit.dialog=100;edit.fx=80;edit.bgm=60;break;
             case 2:edit.sens=50;edit.toggle=false;edit.left=edit.single=false;edit.button=true;edit.use=d.use;break;
             case 3:edit.text=0;edit.caption=true;edit.soundText=false;break;
-            case 4:edit.turn=0;edit.teleport=false;break;
+            case 4:edit.ComfortDefaults();break;
         }
     }
     void Settings(){
@@ -30,7 +34,7 @@ public partial class Spring {
         Btn("×",1278,117,54,51,CloseOptions,false,true,31);
         Box(241,178,1118,1,"ffffff",.5f);Box(241,718,1118,1,"ffffff",.5f);
         string[] tabs={"화면","소리","조작","인터페이스","VR 편의"};
-        for(int i=0;i<(vr?5:4);i++){int j=i;Btn(tabs[i],271,222+i*56,205,52,()=>{tab=j;binding=false;},i==tab,true);}
+        for(int i=0;i<5;i++){int j=i;Btn(tabs[i],271,222+i*56,205,52,()=>{tab=j;binding=false;},i==tab,true);}
         Label(tabs[tab],541,210,703,54,26);int y=293;
         void Row(string label,string value,Action change){
             Label(label,545,y,377,53,21);Btn(value,937,y,361,53,change);y+=73;
@@ -74,8 +78,12 @@ public partial class Spring {
                 Row("효과음 자막",State(edit.soundText),()=>edit.soundText=!edit.soundText);break;
             case 4:
                 Row("이동",edit.teleport?"순간이동":"연속 이동",()=>edit.teleport=!edit.teleport);
-                Row("회전",new[]{"30°","45°","부드럽게"}[edit.turn],()=>edit.turn=(edit.turn+1)%3);
-                Row("기준 높이","재설정",Recenter);break;
+                Row("회전",new[]{"30°씩","45°씩","연속 회전"}[edit.turn],()=>edit.turn=(edit.turn+1)%3);
+                Row("연속 이동 속도",new[]{"느리게","보통","빠르게"}[edit.vrSpeed],()=>edit.vrSpeed=(edit.vrSpeed+1)%3);
+                Row("이동 중 주변부 어둡기",new[]{"끔","약하게","강하게"}[edit.vrShade],()=>edit.vrShade=(edit.vrShade+1)%3);
+                if(vr)Row("기준 높이","재설정",Recenter);
+                else Label("VR로 실행할 때 적용된다.",545,y,753,50,19,Muted);
+                break;
         }
         Btn("기본값",267,731,148,46,Defaults);
         Btn("취소",963,731,161,46,()=>Show(""));

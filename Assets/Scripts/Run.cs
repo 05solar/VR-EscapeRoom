@@ -74,13 +74,14 @@ public class Run {
         Mark("broken"+id);if(p>0)Mark("done"+p);
         return true;
     }
-    public void Tick(float dt){
+    public void Tick(float dt,bool recover=true){
         if(phase!="play")return;
         left=Mathf.Max(0,left-dt);
         if(left==0){Finish("시간 초과");return;}
         if(lift>=0)lift=Mathf.Min(480,lift+dt);
         if(wax>=0)wax=Mathf.Min(3,wax+dt);
         cool=Mathf.Max(0,cool-dt);
+        if(!recover)return;
         since+=dt;
         energy=Mathf.Min(Max[hero],energy+Mathf.Clamp(since-Wait[hero],0,dt)*Regen[hero]);
     }

@@ -6,6 +6,56 @@ public partial class Spring {
         var obj=Shape(t,V(0,.004f,0),V(width+.73f,depth+.7f,1),Black,PrimitiveType.Quad,false);
         obj.localEulerAngles=V(90,0,0);obj.GetComponent<Renderer>().sharedMaterial=shade;
     }
+    void KitchenFittings(Transform west,Transform north){
+        void Upper(int index,float x,float z,float yaw,float width){
+            var a=PropAt("upperKitchen"+index,"",x,1.54f,z,yaw);
+            var t=a.transform;
+            Cabinet(a,V(width,.95f,.373f),0,0,true);
+            Volume(t,V(0,.39f,-.12f),V(width,.77f,.113f));
+
+            // Four storage bays flank the recessed centre handles.
+            foreach(float fraction in new[]{-.395f,-.207f,.207f,.395f}){
+                float offset=fraction*width;
+                Art(t,"ceramic-cereal-bowl",V(offset,.377f,0),V(.183f,.082f,.183f));
+                for(int i=0;i<3;i++)
+                    Art(t,"white-porcelain-dinner-plate",V(offset,.057f+i*.013f,0),V(.202f,.022f,.202f));
+            }
+            B(t,0,.001f,.113f,width-.09f,.025f,.04f,Steel);
+            B(t,0,-.013f,.113f,width-.12f,.006f,.024f,Lamp);
+        }
+        Upper(0,3.79f,9.414f,90,1.21f);
+        Upper(1,3.79f,10.644f,90,1.21f);
+        Upper(2,6.53f,11.737f,180,1.42f);
+        Art(west,"countertop-microwave-oven",V(.818f,.901f,-.033f),V(.594f,.36f,.469f));
+        Art(west,"drip-coffee-maker",V(-.077f,.901f,-.071f),V(.303f,.371f,.322f),-6);
+        Art(west,"electric-kettle",V(-.504f,.901f,-.036f),V(.193f,.294f,.26f),38);
+        Art(north,"stainless-steel-kitchen-sink",V(1.24f,.718f,0),V(.919f,.638f,.536f));
+        Art(north,"enameled-dutch-oven",V(-1.968f,.992f,0),V(.392f,.207f,.299f),-12);
+        // Extractor with a recessed filter, task lights and a flue to the ceiling.
+        var hood=Node(world,V(7.89f,1.81f,11.633f),180);
+        B(hood,0,.435f,-.115f,.421f,.81f,.357f,Steel);
+        B(hood,0,.108f,-.033f,.877f,.12f,.505f,"434b4e");
+        B(hood,0,.039f,0,1.086f,.085f,.594f,Steel);
+        B(hood,0,-.006f,0,.863f,.015f,.33f,Dark);
+        for(int j=-6;j<=6;j++)B(hood,j*.064f,-.015f,0,.021f,.008f,.318f,Steel);
+        foreach(int k in new[]{-1,1})Rod(hood,k*.399f,-.006f,.215f,.076f,.016f,Lamp);
+        for(int j=0;j<4;j++)B(hood,.222f+j*.047f,.04f,.3f,.035f,.025f,.014f,j==0?Lamp:Black);
+
+        var island=PropAt("kitchenIsland","",5.54f,0,9.93f,-90);
+        var cart=island.transform;
+        Shade(cart,1.14f,.62f);Volume(cart,V(0,.437f,0),V(1.14f,.874f,.62f));
+        foreach(int i in new[]{-1,1})foreach(int j in new[]{-1,1}){
+            B(cart,i*.483f,.42f,j*.237f,.064f,.84f,.064f,Dark);
+            B(cart,i*.483f,.046f,j*.237f,.068f,.075f,.068f,Steel);
+        }
+        foreach(float y in new[]{.156f,.517f})B(cart,0,y,0,1.014f,.043f,.519f,Wood);
+        B(cart,0,.769f,0,1.02f,.12f,.52f,Dark);
+        B(cart,0,.856f,0,1.14f,.065f,.62f,Oak);
+        Art(cart,"hardwood-cutting-board",V(-.166f,.889f,0),V(.507f,.038f,.293f),8);
+        Art(cart,"ceramic-cereal-bowl",V(.299f,.889f,-.033f),V(.213f,.092f,.213f));
+        Art(cart,"enameled-dutch-oven",V(.18f,.178f,0),V(.424f,.235f,.338f));
+        for(int i=0;i<4;i++)Art(cart,"white-porcelain-dinner-plate",V(-.208f,.539f+.015f*i,0),V(.3f,.031f,.3f));
+    }
     void Dressing(){
         var t=props["coffee"].transform;
         foreach(int k in new[]{-1,1}){
@@ -13,9 +63,6 @@ public partial class Spring {
         }
         B(t,.24f,.525f,-.22f,.25f,.025f,.29f,Green).localEulerAngles=V(0,17,0);
         var kitchen=props["prep"].transform;
-        B(kitchen,1.24f,.915f,0,.84f,.03f,.54f,Steel);
-        B(kitchen,1.24f,.934f,0,.76f,.018f,.48f,"465453");
-        Rod(kitchen,1.24f,1.102f,-.247f,.045f,.39f,Steel);B(kitchen,1.24f,1.282f,-.145f,.045f,.046f,.25f,Steel);
         B(kitchen,-1.73f,.927f,0,1,.053f,.58f,Black);
         foreach(int k in new[]{-1,1}){
             Rod(kitchen,-1.73f+k*.238f,.965f,0,.35f,.026f,Steel);

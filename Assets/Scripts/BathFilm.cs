@@ -36,9 +36,7 @@ public partial class Spring {
         else {raised=false;Fx("soft");}
         Show("");
     }
-    void BeginBathFilm(){
-        if(panel!="bath")return;
-        Show("bathFilm");
+    void PrepareCutaway(){
         bathTime=0;bathHit=bathWind=bathSpoke=false;
         subTime=pickupTime=0;fade=0;
         bathSpeech.Stop();
@@ -52,6 +50,11 @@ public partial class Spring {
         if(!bathCam.targetTexture)
             bathCam.targetTexture=new RenderTexture(1600,900,24){antiAliasing=2,name="Bathroom cutaway"};
         bathCam.cullingMask=1|(1<<GlassLayer)|(1<<(atSink?2:BathLayer));
+    }
+    void BeginBathFilm(){
+        if(panel!="bath")return;
+        Show("bathFilm");
+        PrepareCutaway();
         if(atSink){StartHandWash();return;}
         bool home=r.phase=="home";
         Transform prop=(washing?shower:toilet).transform;
@@ -119,7 +122,7 @@ public partial class Spring {
         bool visible=canvas.enabled;
         if(vr)canvas.enabled=false;
         try{
-            if(atSink||r.phase=="home")ReflectBathShot(bathCam.transform.position);
+            if(atSink||r.phase=="home"||panel=="meal"&&mealTime>5)ReflectBathShot(bathCam.transform.position);
             bathCam.Render();
         }
         finally{if(vr)canvas.enabled=visible;}

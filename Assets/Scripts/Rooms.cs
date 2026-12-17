@@ -3,9 +3,10 @@ public partial class Spring {
     void BuildWorld(string area){
         if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);studio=null;}
         world=Node(null,Vector3.zero);world.name=area;dirtyShadows=true;ClearDamage();props.Clear();leaves.Clear();serial=0;target=null;
-        Shader.SetGlobalFloat("_Scene",area=="home"?1:area=="forest"?2:area=="menu"?3:0);
+        Shader.SetGlobalFloat("_Scene",area=="home"?1:(area=="forest"||area=="lake")?2:area=="menu"?3:0);
         if(area=="home")Home();
         else if(area=="forest")Forest();
+        else if(area=="lake")Lake();
         else House();
         Sync(true);Physics.SyncTransforms();
     }
@@ -113,15 +114,15 @@ public partial class Spring {
     }
     void Kitchen(){
         Fridge();
-        Furn("kitchenWest",3.95f,10.03f,2.49f,.9f,.69f,90);
-        Furn("prep",6.16f,11.58f,4.97f,.9f,.69f,180);
+        var west=Furn("kitchenWest",3.95f,10.03f,2.49f,.9f,.69f,90);
+        var prep=Furn("prep",6.16f,11.58f,4.97f,.9f,.69f,180);
         Window(4.93f,1.73f,11.92f,180);
         var hot=PropAt("heat","온열 받침",6.38f,.90f,11.48f,180);
         Attach(hot,"prep",.83f);
         B(hot.transform,0,.06f,0,.61f,.13f,.47f,Green,true);
         Rod(hot.transform,0,.14f,0,.37f,.036f,Cream);Disk(hot.transform,.21f,.07f,.24f,.074f,.03f,Red);
         Item("태엽축",6.38f,1.14f,11.41f,"prep",.83f);
-        B(world,8.07f,2,11.64f,.96f,.23f,.56f,Steel);
+        KitchenFittings(west.transform,prep.transform);
         Chest(4,8.61f,10.01f,-90);Chest(5,11.48f,11.55f,180);
         Furn("dining",7.86f,8.14f,.96f,.78f,1.48f,0,0,"table",Oak);
         foreach(int k in new[]{-1,1})Furn(null,7.86f+k*.73f,7.99f,.41f,.46f,.42f,-90*k,0,"chair",Wood,50);

@@ -73,6 +73,18 @@ public partial class Spring {
     BoneWeight WeightAt(Vector3 v,int role){
         float y=v.y,x=Mathf.Abs(v.x);int side=v.x<0?0:3;
         if(y>.815f)return Blend(2,4,Ease(.815f,.89f,y));
+        if((role==2||role==3)&&y>.518f&&y<.815f){
+            // The scanned shirts share vertices along the underarm. Fade the sleeve
+            // into the torso there so raising the forearm cannot pull the whole shirt.
+            float edge=role==3?.102f:Mathf.Lerp(.116f,.098f,Ease(.54f,.721f,y));
+            float sleeve=Ease(edge-.015f,edge+.017f,x)*(1-Ease(.737f,.808f,y));
+            float elbow=Ease(.589f,.689f,y);
+            var w=Blend(6+side,5+side,elbow);
+            w.weight0*=sleeve;w.weight1*=sleeve;
+            w.boneIndex2=2;w.weight2=(1-sleeve)*Ease(.545f,.69f,y);
+            w.boneIndex3=1;w.weight3=1-sleeve-w.weight2;
+            return w;
+        }
         if(role>=0&&y>.406f&&x>.114f&&y<.80f){
             if(y<.548f)return Blend(7+side,6+side,Ease(.473f,.548f,y));
             if(y<.703f)return Blend(6+side,5+side,Ease(.584f,.704f,y));
@@ -134,9 +146,25 @@ public partial class Spring {
                         var u=points[j]/span;float y=u.y;
                         if(role==3){u.x*=.87f+.1f*Ease(.79f,.9f,y);if(y<.638f&&y>.52f)u.x=Mathf.Clamp(u.x,-.087f,.087f);}
                         
+                        if(role<0){
+                            // The fitted robe replaces the outer coat. Retain the articulated body underneath.
+                            u.z*=.78f-.25f*Ease(.675f,.761f,y);
+                            if(y>.16f&&y<.81f)u.x*=.91f;
+                        }
                         points[j]=u*a.height;w[j]=role<0?VillainWeight(u,role):WeightAt(u,role);
                     }
-                    mesh.vertices=points;mesh.boneWeights=w;mesh.RecalculateBounds();
+                    mesh.vertices=points;mesh.boneWeights=w;
+                    if(role<0){
+                        // Exclude all original head, hair and collar geometry, even in profile.
+                        var triangles=mesh.triangles;var hiddenAbove=.75f*a.height;var kept=new List<int>();
+                        for(int j=0;j<triangles.Length;j+=3){
+                            int x=triangles[j],y=triangles[j+1],z=triangles[j+2];
+                            if(Mathf.Max(points[x].y,Mathf.Max(points[y].y,points[z].y))>hiddenAbove)continue;
+                            kept.Add(x);kept.Add(y);kept.Add(z);
+                        }
+                        mesh.triangles=kept.ToArray();
+                    }
+                    mesh.RecalculateBounds();
                 }
                 var local=mesh.vertices;
                 if(role<0)for(int j=0;j<local.Length;j++)local[j]/=a.height;
@@ -160,8 +188,8 @@ public partial class Spring {
                 if(role==3){
                     var lower=Node(wrist,Vector3.zero);
                     lower.localEulerAngles=V(0,0,k*2);
-                    Ball(lower,0,.108f,0,.083f,.267f,.084f,"dca589");
-                    Rod(lower,0,.219f,0,.13f,.092f,"566475");
+                    Ball(lower,0,.108f,0,.083f,.267f,.084f,"c28d73");
+                    Rod(lower,0,.219f,0,.117f,.074f,"566475");
                 }
                 if(role==2){
                     Rod(wrist,0,.014f,0,.095f,.046f,Cream);

@@ -5,10 +5,10 @@ public partial class Spring {
         switch(s){
             case "방송 엽서":return r.Read(11)?"FM 94.6":Run.Noise;
             case "예약표":return r.Read(11)?"오늘 밤 9시 10분부터 방송을 녹음한다.":Run.Noise;
-            case "방송 메모":return Lines[5];
+            case "방송 메모":return RadioMemo;
             case "초":return "바닥에 금속 윤곽이 비친다.";
             case "야구방망이":return vr?cfg.single?"주손 기본 버튼으로 양손 자세를 전환한다.":"두 손을 모으고 보조손 그립을 누르면 양손으로 잡을 수 있다.":"마우스 왼쪽 버튼으로 휘두른다. 오른쪽 버튼으로 양손 자세를 잡는다.";
-            case "녹음테이프":return "세 사람의 목소리가 녹음되어 있다.";
+            case "녹음테이프":return "세 사람의 목소리가 끊기고 은재가 속삭인다. “우리만 아는 노크, 기억나?”";
             default:return s.EndsWith("열쇠")?"황동 손잡이에 작은 흠집이 나 있다.":"장치에 끼우는 부품이다.";
         }
     }

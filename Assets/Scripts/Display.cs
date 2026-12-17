@@ -21,12 +21,16 @@ public partial class Spring {
         canvas=new GameObject("화면",typeof(Canvas)).GetComponent<Canvas>();
         canvas.renderMode=vr?RenderMode.WorldSpace:RenderMode.ScreenSpaceOverlay;
         ui=new GameObject("Frame",typeof(RectTransform)).GetComponent<RectTransform>();ui.SetParent(canvas.transform,false);ui.sizeDelta=new Vector2(1600,900);
-        if(vr){var a=(RectTransform)canvas.transform;a.sizeDelta=ui.sizeDelta;a.localScale=Vector3.one*.00152f;canvas.worldCamera=cam;pin=true;}
+        if(vr){
+            canvas.gameObject.layer=ui.gameObject.layer=5;
+            var a=(RectTransform)canvas.transform;a.sizeDelta=ui.sizeDelta;a.localScale=Vector3.one*.00152f;canvas.worldCamera=cam;pin=true;
+        }
     }
     T Widget<T>(List<T> pool,int index,float x,float y,float w,float h)where T:Graphic{
         T a;
         if(index==pool.Count){
             a=new GameObject(typeof(T).Name,typeof(RectTransform)).AddComponent<T>();
+            if(vr)a.gameObject.layer=5;
             pool.Add(a);a.raycastTarget=false;a.transform.SetParent(ui,false);
         }else a=pool[index];
         if(!a.gameObject.activeSelf)a.gameObject.SetActive(true);
@@ -91,6 +95,7 @@ public partial class Spring {
             Btn("취소",490,538,285,60,()=>Show(""));Btn("새로 시작",820,538,285,60,()=>LoadRun(new Run()));
         }else if(panel=="mirror")Mirror();
         else if(panel=="bag")Bag();
+        else if(panel=="meal")MealScreen();
         else if(panel=="bath")BathChoice();
         else if(panel=="bathFilm")BathScreen();
         else if(panel!="")Device();
@@ -105,7 +110,7 @@ public partial class Spring {
                 Vector3 q=cam.WorldToViewportPoint(focus);
                 float f=Mathf.Min(Screen.width/1600f,Screen.height/900f);
                 float x=800+(q.x-.5f)*Screen.width/f,y=Mathf.Clamp(450+(.5f-q.y)*Screen.height/f,42,805);
-                if(target.id.StartsWith("i"))y=y<126?y+103:y-87;
+                if(target.id.StartsWith("i")||target is MealProp)y=y<126?y+103:y-87;
                 Label(target.label,x-185,y-36,370,35,22,"ffffff",true,outline:true);
                 Label(cfg.use.ToString(),x-170,y,340,31,19,"ffffff",true,outline:true);
             }
@@ -116,8 +121,8 @@ public partial class Spring {
         }
         if(subTime>0&&(!Menu||r.phase=="menu"&&panel==""||panel=="puzzle"&&puzzle==11&&r.Done(11))&&subtitle!="")Label(subtitle,110,ShowPickupNotice&&panel==""?623:729,1380,80,27,"ffffff",true,outline:true);
         if(ShowPickupNotice)PickupNotice();
-        if(vr&&Menu&&panel!="bathFilm"&&panel!="bath")Box(pointer.x-4,pointer.y-4,9,9,Accent);
-        if(fade>0)Box(-800,-600,3200,2100,"030505",Mathf.Min(1,fade*2.8f));
+        if(vr&&Menu&&panel!="bathFilm"&&panel!="bath"&&panel!="meal")Box(pointer.x-4,pointer.y-4,9,9,Accent);
+        if(!vr&&fade>0)Box(-800,-600,3200,2100,"030505",Mathf.Min(1,fade*2.8f));
         for(int i=tn;i<texts.Count;i++)if(texts[i].gameObject.activeSelf)texts[i].gameObject.SetActive(false);
         for(int i=bn;i<boxes.Count;i++)if(boxes[i].gameObject.activeSelf)boxes[i].gameObject.SetActive(false);
         lastCount=choices;redraw=false;

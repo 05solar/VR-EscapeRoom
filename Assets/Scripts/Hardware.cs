@@ -5,7 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 
 public partial class Spring {
-    AudioClip[] voices=new AudioClip[6];
+    AudioClip radioVoice;
     AudioSource voice,ambience;
     Dictionary<string,AudioClip> sounds=new Dictionary<string,AudioClip>();
     void InitSound(){
@@ -13,7 +13,7 @@ public partial class Spring {
         bathSpeech=gameObject.AddComponent<AudioSource>();
         bathShout=Resources.Load<AudioClip>("bathReaction");
         bathSigh=Resources.Load<AudioClip>("bathRelief");
-        for(int i=0;i<6;i++)voices[i]=Resources.Load<AudioClip>("voice"+i);
+        radioVoice=Resources.Load<AudioClip>("voice5");
         var rand=new System.Random(12);
         void Synth(string id,float hz,float duration,float noise){
             int n=(int)(24000*duration);float[] data=new float[n];
@@ -26,6 +26,17 @@ public partial class Spring {
             }
             var clip=AudioClip.Create(id,n,1,24000,false);clip.SetData(data,0);sounds[id]=clip;
         }
+        var gulp=AudioClip.Create("gulp",7200,1,24000,false);
+        var bubbles=new float[7200];
+        for(int i=0;i<bubbles.Length;i++){
+            float t=i/24000f;
+            for(int j=0;j<3;j++){
+                float s=t-.073f*j;
+                if(s<0)continue;
+                bubbles[i]+=.54f*Mathf.Sin(6.283f*s*(165+72*j+950*s))*Mathf.Exp(-27*s)*Ease(0,.008f,s);
+            }
+        }
+        gulp.SetData(bubbles,0);sounds["gulp"]=gulp;
         Synth("flush",77,2.32f,.96f);Synth("snap",1380,.095f,.51f);Synth("clack",510,.21f,.48f);
         Synth("tick",1320,.083f,.62f);Synth("bell",693,2,.025f);Synth("wind",180,.28f,1);Synth("wood",154,.31f,.47f);
         Synth("soft",64,.28f,.63f);Synth("metal",824,.57f,.22f);Synth("break",920,.47f,.97f);Synth("step",105,.18f,.61f);
@@ -39,13 +50,11 @@ public partial class Spring {
         a.pitch=Random.Range(.91f,1.09f);a.volume=cfg.fx*(id=="step"||id=="tick"?.0021f:.006f);
         a.clip=sounds[id];a.Play();Destroy(go,3);
     }
-    void Speak(int i){
-        voice.transform.position=i<=4&&screen?screen.position:eye.position;
-        voice.minDistance=4;voice.spatialBlend=i<4?.69f:0;voice.volume=cfg.dialog*.01f;
-        voice.clip=voices[i];voice.Play();
-        if(cfg.caption||i==5)Tell(Lines[i],voice.clip.length/voice.pitch);
+    void PlayRadioMemo(){
+        voice.pitch=.87f;voice.spatialBlend=0;voice.volume=cfg.dialog*.01f;
+        voice.clip=radioVoice;voice.Play();
+        Tell(RadioMemo,radioVoice.length/voice.pitch);
     }
-    bool VoiceDone()=>!voice.isPlaying;
     bool stowGrip,tracked=true,xrMenu,xrUse,xrSwing,xrClick,xrBag,xrPut,xrSkip,lastTrig,lastBag,lastMenu,lastAux,lastGrip,lastTurn,lastMove,lastFast;
     InputDevice primary,other;
     Vector3 origin,hand,off;
@@ -60,31 +69,28 @@ public partial class Spring {
         if(!InputDevices.GetDeviceAtXRNode(XRNode.Head).isValid){mgr.StopSubsystems();mgr.DeinitializeLoader();yield break;}
         vr=true;
         xrLabel=Ink(null,"",0,0,0,.043f);dot=Ball(null,0,0,0,.009f,.009f,.009f,White);
+        InitXRComfort();
     }
-    void Recenter(){
-        InputDevices.GetDeviceAtXRNode(XRNode.Head).TryGetFeatureValue(CommonUsages.devicePosition,out origin);
-        origin.y-=1.59f;pin=true;
-    }
+    void Recenter()=>AlignXR(true);
     bool Press(InputDevice d,InputFeatureUsage<bool> key)=>d.TryGetFeatureValue(key,out bool b)&&b;
     Vector2 Stick(InputDevice d){d.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 v);return v;}
     void ReadXR(){
-        var h=InputDevices.GetDeviceAtXRNode(XRNode.Head);
-        tracked=h.isValid&&(!h.TryGetFeatureValue(CommonUsages.isTracked,out bool ok)||ok);
+        bool wasTracked=tracked;
+        tracked=ReadHead(out var head,out var rot);
+        if(!tracked){
+            xrMenu=xrBag=xrClick=xrSkip=xrUse=xrPut=xrSwing=xrDuck=false;
+            ResetXRMove();return;
+        }
+        if(!originReady)SetOrigin(head,true);
+        if(!wasTracked){pin=true;fade=.38f;}
+        SetHeadPose(head,rot);
         primary=InputDevices.GetDeviceAtXRNode(cfg.left?XRNode.LeftHand:XRNode.RightHand);
         other=InputDevices.GetDeviceAtXRNode(cfg.left?XRNode.RightHand:XRNode.LeftHand);
-        h.TryGetFeatureValue(CommonUsages.devicePosition,out var head);
-        h.TryGetFeatureValue(CommonUsages.deviceRotation,out var rot);
-        Vector3 baseOffset=V(0,1.59f,0);
-        var delta=head-origin-baseOffset;var planar=Vector3.ClampMagnitude(V(delta.x,0,delta.z),.19f);
-        eye.localPosition=planar+V(0,Mathf.Clamp(baseOffset.y+delta.y-.7f*Mathf.SmoothStep(0,1,duck),.63f,1.8f),0);eye.localRotation=rot;
-        primary.TryGetFeatureValue(CommonUsages.devicePosition,out hand);
-        primary.TryGetFeatureValue(CommonUsages.deviceRotation,out handRot);
-        other.TryGetFeatureValue(CommonUsages.devicePosition,out off);
-        other.TryGetFeatureValue(CommonUsages.deviceRotation,out offRot);
-        hand=body.TransformPoint(hand-head+eye.localPosition);off=body.TransformPoint(off-head+eye.localPosition);
-        handRot=body.rotation*handRot;offRot=body.rotation*offRot;
-        ray=new Ray(hand,handRot*Vector3.forward);
-        if(Physics.Linecast(eye.position,hand,~(1<<2)))ray=new Ray(eye.position,eye.forward);
+        primary.TryGetFeatureValue(CommonUsages.devicePosition,out rawHand);
+        primary.TryGetFeatureValue(CommonUsages.deviceRotation,out rawHandRot);
+        other.TryGetFeatureValue(CommonUsages.devicePosition,out rawOff);
+        other.TryGetFeatureValue(CommonUsages.deviceRotation,out rawOffRot);
+        UpdateXRHands();
         bool trigger=Press(primary,CommonUsages.triggerButton),aux=Press(other,CommonUsages.triggerButton),grip=Press(primary,CommonUsages.gripButton);
         bool menu=Press(primary,CommonUsages.menuButton)||Press(other,CommonUsages.menuButton),bag=Press(other,CommonUsages.secondaryButton)||(cfg.single&&Press(primary,CommonUsages.secondaryButton));
         xrMenu=menu&&!lastMenu;xrBag=bag&&!lastBag;xrClick=trigger&&!lastTrig;xrSkip=Press(primary,CommonUsages.secondaryButton);
@@ -101,22 +107,26 @@ public partial class Spring {
         lastTrig=trigger;lastBag=bag;lastMenu=menu;lastAux=cfg.single?Press(primary,CommonUsages.primaryButton):aux;lastGrip=grip;lastFast=fast;
     }
     void MoveXR(float dt){
-        float turn=Stick(primary).x;bool turning=Mathf.Abs(turn)>.65f;
-        if(cfg.turn==2)r.yaw+=turn*85*dt;
-        else if(turning&&!lastTurn)r.yaw+=Mathf.Sign(turn)*(cfg.turn==0?30:45);
-        lastTurn=turning;body.eulerAngles=V(0,r.yaw,0);
-        var axis=Stick(other);if(cfg.single)axis=new Vector2(0,Stick(primary).y);
-        Vector3 dir=Quaternion.Euler(0,eye.eulerAngles.y,0)*V(axis.x,0,axis.y);
-        if(!cfg.teleport)Move(dir*dt*(1.93f-duck*.89f));
-        else if(axis.magnitude>.68f&&!lastMove){for(int i=0;i<16;i++)Move(dir*.1f);fade=.27f;}
-        lastMove=axis.magnitude>.68f;
+        var stick=Stick(primary);
+        float turn=stick.x;
+        var axis=Stick(other);
+        if(cfg.single){
+            bool rotate=Mathf.Abs(turn)>Mathf.Abs(stick.y);
+            axis=rotate?Vector2.zero:new Vector2(0,stick.y);
+            if(!rotate)turn=0;
+        }
+        DriveXR(dt,axis,turn,xrDuck);
+        UpdateXRHands();
     }
     void HandXR(){
         handRig.SetPositionAndRotation(hand,handRot);offHand.SetPositionAndRotation(off,offRot);
     }
     void VRPointer(){
         var t=canvas.transform;
-        if(pin||!Menu&&!filmMode){t.SetPositionAndRotation(eye.position+eye.forward*1.6f,eye.rotation);pin=false;}
+        if(pin||!Menu&&!filmMode){
+            var facing=Menu||filmMode?LevelPanel(eye.forward):eye.rotation;
+            t.SetPositionAndRotation(eye.position+facing*Vector3.forward*1.6f,facing);pin=false;
+        }
         var plane=new Plane(t.forward,t.position);pointer=Vector2.one*-50;
         if(plane.Raycast(ray,out float len)){
             Vector3 q=t.InverseTransformPoint(ray.GetPoint(len));pointer=new Vector2(800+q.x,450-q.y);

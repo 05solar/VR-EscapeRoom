@@ -96,7 +96,7 @@ public partial class Spring {
             var elbow=eye.TransformPoint(V(s*.33f,-.34f,.018f));
             var aim=Vector3.ProjectOnPlane(center-elbow,handRig.up);
             if(aim.sqrMagnitude<.0001f)aim=handRig.forward;
-            var closed=Quaternion.LookRotation(handRig.up,-aim)*Quaternion.Euler(0,0,s*12);
+            var closed=Quaternion.LookRotation(handRig.up,-aim)*Quaternion.Euler(0,0,s*23);
             var open=t.rotation*Quaternion.Euler(0,0,72*s)*Quaternion.Euler(-90,0,0);
             var rot=Quaternion.Slerp(open,closed,curl);
             var wrist=center-rot*Vector3.Lerp(V(0,-.079f,0),GripLocal(s),curl);
