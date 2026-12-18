@@ -24,7 +24,7 @@ public partial class Spring {
             B(t,0,-.005f,1,8,.04f,7,"2af8961");B(t,0,2.94f,1,8,.05f,7,Cream);
             B(t,-3.3f,1.5f,1,.17f,3,7,"3c7b697");B(t,3.3f,1.5f,1,.17f,3,7,"3c7b697");
             B(t,0,1.5f,-1.3f,7,3,.2f,Cream);B(t,.12f,1.52f,-1.14f,3.95f,1.38f,.12f,Green);
-            Ink(t,"출   석   부",0,1.91f,-1.07f,.192f);Dial(Node(t,V(-1.34f,1.82f,-1)),.49f,false);
+            Ink(t,"졸업 작품  /  마지막 태엽",0,1.91f,-1.07f,.192f);Dial(Node(t,V(-1.34f,1.82f,-1)),.49f,false);
             for(int i=-1;i<=1;i++){
                 B(t,i*1.41f,.82f,.5f,1.23f,.075f,.7f,Oak);
                 B(t,i*1.41f,.87f,.51f,.34f,.024f,.42f,Cream);
@@ -49,7 +49,7 @@ public partial class Spring {
                 var date=Node(ball,Vector3.zero);
                 var view=V(1.23f,1.02f,3.38f);
                 date.rotation=Quaternion.LookRotation(view-ball.position);
-                Ink(date,"04. 12.",0,0,.0456f,.0085f,Black);
+                Ink(date,"참가자 17호",0,0,.0456f,.0085f,Black);
                 Frame(view,V(1.81f,.532f,3),32);
             }
         }

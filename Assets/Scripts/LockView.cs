@@ -28,14 +28,15 @@ public partial class Spring {
     Transform waxModel,inserting,rewardModel;
     float fittedAt;
     string lockKey;
-    bool IsDetail=>panel=="puzzle"||panel=="heat"||panel=="lift"||panel=="key";
+    bool IsDetail=>panel=="deck"||panel=="evidence"||panel=="books"||panel=="puzzle"||panel=="heat"||panel=="lift"||panel=="key";
     void DisposeDetail(){
         if(mechanism){mechanism.gameObject.SetActive(false);Destroy(mechanism.gameObject);}
+        lever=spilledWax=waxSpindle=null;
         mechanism=null;shackle=caseBody=keyTurn=waxModel=inserting=rewardModel=null;meter=null;
         controls.Clear();pressed=null;Array.Clear(barrels,0,barrels.Length);
     }
     void ResetDetail(){
-        DisposeDetail();rebuild=true;releasedAt=rejectedAt=-20;
+        DisposeDetail();rebuild=true;releasedAt=rejectedAt=-20;playbackIndex=-1;
     }
     Material Finish(string col){
         if(!metalFinish.TryGetValue(col,out var m)){
@@ -112,22 +113,63 @@ public partial class Spring {
         mesh=new Mesh{name="Hardened steel",vertices=v.ToArray(),triangles=tri.ToArray()};mesh.RecalculateNormals();
         return forms["padlock hoop"]=mesh;
     }
+    // Use the same castings on the drawer and in the inspection camera.
+    Transform LockCasting(Transform t,int p,float w,float y){
+        string shell=p==1?Brass:p==4?"246869":p==5?"872f2a":p==6?"40526a":p==7?"a76223":"d6ba85";
+        float radius=p==4?.61f:p==9?.38f:p==5?.22f:p==6?.05f:.13f;
+        if(p==4){
+            Pin(t,0,y+.04f,.05f,1.945f,.41f,Chrome);
+            Pin(t,0,y+.04f,-.032f,1.865f,.32f,shell);
+        }
+        if(p==9)foreach(int side in new[]{-1,1}){
+            Pin(t,.91f*side,y,.015f,1.415f,.399f,Aged);
+            Pin(t,.91f*side,y,-.047f,1.284f,.301f,Brass);
+        }
+        if(p==5||p==6||p==7)foreach(float side in new[]{-1,1}){
+            float x=(w*.5f-(p==6?.08f:.028f))*side;
+            if(p==5){
+                Plate(t,x,y,.01f,.324f,1.29f,.37f,Brass).localEulerAngles=V(0,0,side*14);
+            }else if(p==6){
+                Plate(t,x,y,0,.289f,1.71f,.56f,Iron);
+                for(int j=-3;j<=3;j++)Plate(t,x,y+j*.193f,-.287f,.263f,.092f,.058f,Chrome,.02f);
+            }else{
+                for(int j=-4;j<=4;j++)Plate(t,x,y+j*.163f,0,.29f-.033f*Mathf.Abs(j),.139f,.42f,j%2==0?Iron:Chrome);
+            }
+        }
+        Plate(t,0,y,0,w,1.47f,.39f,shell,radius);
+        Plate(t,0,y,-.195f,w-.09f,1.365f,.048f,p==4||p==6?Chrome:Aged,radius*.84f);
+        Plate(t,0,y,-.221f,w-.14f,1.315f,.039f,p==9?"392131":Iron,radius*.78f);
+        var hinge=Node(t,V(.56f,.015f,0));
+        var arc=Node(hinge,V(-.56f,0,0));
+        if(p==6||p==7){
+            float h=p==7?.79f:1.12f;
+            foreach(float side in new[]{-1,1})Plate(arc,side*.56f,h*.5f,0,.194f,h,.21f,Chrome);
+            Plate(arc,0,h,0,1.32f,.233f,.21f,p==7?Iron:Chrome,.089f);
+            if(p==7)Plate(arc,0,h,-.107f,.89f,.112f,.043f,Brass);
+        }else{
+            var loop=Machined(arc,Bow(),Vector3.zero,p==5||p==9?Brass:Chrome);
+            loop.localScale=V(1,p==4?.81f:p==5?1.13f:1,1);
+            if(p==9)Pin(arc,0,.924f,0,.315f,.105f,Brass);
+        }
+        foreach(float x in new[]{-.56f,.56f}){
+            var collar=Rod(t,x,.248f,0,.256f,.075f,Aged);collar.GetComponent<Renderer>().sharedMaterial=Finish(Aged);
+        }
+        return hinge;
+    }
     void Case(Transform t,float w,float h,float y,bool hoop){
-        Plate(t,0,y,0,w,h,.39f,Brass,.15f);
-        Plate(t,0,y,-.195f,w-.09f,h-.105f,.048f,Aged,.116f);
-        Plate(t,0,y,-.221f,w-.14f,h-.155f,.039f,Iron,.09f);
+        if(hoop){
+            shackle=LockCasting(t,puzzle,w,y);
+            Touch(shackle.GetChild(0),1.39f,1.06f,0,_=>Submit());
+            controls[controls.Count-1].hit.center=V(0,.84f,0);
+        }else{
+            Plate(t,0,y,0,w,h,.39f,Brass,.15f);
+            Plate(t,0,y,-.195f,w-.09f,h-.105f,.048f,Aged,.116f);
+            Plate(t,0,y,-.221f,w-.14f,h-.155f,.039f,Iron,.09f);
+        }
         foreach(int s in new[]{-1,1})foreach(int k in new[]{-1,1}){
             float u=s*(w*.5f-.164f),v=y+k*(h*.5f-.155f);
             Pin(t,u,v,-.25f,.076f,.022f,Brass);
             Plate(t,u,v,-.264f,.048f,.01f,.006f,Carbon).localEulerAngles=V(0,0,33*s*k);
-        }
-        if(!hoop)return;
-        shackle=Node(t,V(.56f,.015f,0));
-        var arc=Machined(shackle,Bow(),V(-.56f,0,0),Chrome);
-        Touch(arc,1.39f,1.06f,0,_=>Submit());
-        controls[controls.Count-1].hit.center=V(0,.84f,0);
-        foreach(float x in new[]{-.56f,.56f}){
-            var collar=Rod(t,x,.248f,0,.256f,.075f,Aged);collar.GetComponent<Renderer>().sharedMaterial=Finish(Aged);
         }
     }
     string Legend(int p,int v){
@@ -146,7 +188,7 @@ public partial class Spring {
             tile.localEulerAngles=V(360f*n/total,0,0);
             float h=.755f*Mathf.Tan(Mathf.PI/total);
             Plate(tile,0,0,-.365f,width-.018f,h-.006f,.027f,"46494a",.012f);
-            Stamp(tile,Legend(p,n%(total==10?10:3)),0,-.012f,-.383f,total==10?.212f:.154f,Enamel);
+            Stamp(tile,Legend(p,n%(total==10?10:3)),0,-.012f,-.383f,total==10?.212f:width<.5f?.126f:.154f,Enamel);
         }
         foreach(float side in new[]{-1,1}){
             Plate(frame,0,side*.323f,-.316f,width+.01f,.125f,.078f,Aged,.02f);
@@ -155,12 +197,14 @@ public partial class Spring {
         Touch(frame,width,.77f,-.405f,k=>DialInput(index,k),index);
     }
     void Dials(){
-        int p=puzzle;bool pad=p!=2&&p!=11;
+        int p=puzzle;bool pad=p!=2&&p!=11&&p!=3;
         int count=r.digits[p].Length;
-        float gap=count==7?.451f:count==4?.516f:Run.Symbols[p]==null?.528f:.69f;
+        float gap=count==7?.451f:count==5?.489f:count==4?.516f:Run.Symbols[p]==null?.528f:.69f;
         float mid=pad?-.491f:0;
         float width=gap*count+(pad?.55f:.89f);
-        Case(caseBody,width,pad?1.47f:1.99f,mid,pad);
+        if(p==2)ClockHousing(caseBody);
+        else if(p==3)SafeHousing(caseBody);
+        else Case(caseBody,width,pad?1.47f:1.99f,mid,pad);
         for(int i=0;i<count;i++){
             float x=(i-(count-1)*.5f)*gap;
             if(p==2)x+=i<2?-.105f:.105f;
@@ -169,22 +213,27 @@ public partial class Spring {
         }
         if(p==2)Stamp(caseBody,":",0,.11f,-.44f,.27f,Brass);
         if(p==11){Stamp(caseBody,"FM  ·  MHz",-.99f,.68f,-.27f,.2f,Enamel);Stamp(caseBody,"24 H",.82f,.68f,-.27f,.2f,Enamel);}
-        if(p==2)Stamp(caseBody,"◷",0,.715f,-.27f,.28f,Enamel);
-        foreach(float s in new[]{-1,1})Stamp(caseBody,s<0?"▶":"◀",s*(width*.5f-.163f),mid+.1f,-.33f,.162f,Accent);
         Keycap(caseBody,0,mid-.47f,1.07f,p==2?"종":p==11?"▶":p==9?"꽂기":"열기",Submit);
     }
+    static int LinkDirection(int p)=>p==5||p==9?1:p==6||p==7?-1:0;
     void DialInput(int i,int delta){
         int p=puzzle;if(r.Done(p))return;
         var digits=r.digits[p].ToCharArray();int count=Run.Symbols[p]==null?10:3;
-        notches[i]+=delta;
-        digits[i]=(char)('0'+(digits[i]-'0'+count+delta)%count);
-        r.digits[p]=new string(digits);Fx("tick");
+        void Turn(int index,int by){
+            notches[index]+=by;
+            digits[index]=(char)('0'+(digits[index]-'0'+count+by)%count);
+        }
+        Turn(i,delta);
+        if(i+1<digits.Length&&LinkDirection(p)!=0)Turn(i+1,delta*LinkDirection(p));
+        r.digits[p]=new string(digits);Fx("dial");
         if(r.digits[p]==Run.Answer[p])Submit();
     }
     void Submit(){
         if(r.Done(puzzle))return;
         if(r.Solve(puzzle)){
             ClickOpen();
+            if(puzzle==3&&r.bag.Contains(Run.Rewards[3]))NotifyPickup(Run.Rewards[3]);
+            if(puzzle==8)playbackIndex=-1;
             if(puzzle==11){PlayRadioMemo();NotifyPickup(Run.Rewards[11]);}
             Sync();
         }else{
@@ -196,5 +245,5 @@ public partial class Spring {
     System.Collections.IEnumerator LatchSound(){
         yield return new WaitForSecondsRealtime(.123f);Fx("clack");
     }
-    void Reject(){rejectedAt=Time.unscaledTime;Fx("wood");}
+    void Reject(){rejectedAt=Time.unscaledTime;Fx("reject");}
 }

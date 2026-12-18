@@ -22,7 +22,7 @@ public partial class Spring {
     }
     void RefreshLeaf(Leaf a,bool init){
         a.open=r.Has(a.id)^(a.p>0&&r.Done(a.p));
-        a.label=Locked(a)?(r.Done(a.p)?Run.Names[a.p]:Run.Names[a.p]+" · 잠금장치"):a.title+(a.open?" 닫기":" 열기");
+        a.label=Locked(a)?Run.Names[a.p]:a.title+(a.open?" 닫기":" 열기");
         if(init)Slide(a,1);
     }
     void Slide(Leaf a,float dt){
@@ -36,7 +36,9 @@ public partial class Spring {
     void Toggle(Leaf a){
         if(Locked(a)){OpenPuzzle(a.p);return;}
         if(!r.Mark(a.id))r.flags.Remove(a.id);
-        RefreshLeaf(a,false);Fx(a.angle==0?"wood":"door",a.transform.position);
+        RefreshLeaf(a,false);
+        string kind=a.owner.id=="fridge"?"fridge":a.angle==0?"drawer":"cabinet";
+        Fx(a.open?kind:kind+"Close",a.transform.position);
     }
     Transform Part(Transform parent,string name,object index,Vector3 scale,Vector3 at){
         var t=Art(parent,name+"@"+index,at,Vector3.one);t.localScale=scale;return t;
@@ -59,13 +61,13 @@ public partial class Spring {
             inner.size=V(span.x*.94f,span.y*.89f,size.z*.73f);
             inner.center=center-Vector3.forward*(size.z*.37f);
             bool locked=a.p>0&&i==2;
-            Hinge(a,drawer,"d"+i,"서랍",size.z*.65f,0,locked);
+            var leaf=Hinge(a,drawer,"d"+i,a.p>0?"서랍장":"서랍",size.z*.65f,0,locked);
+            if(parent)PantryFood(leaf,center,span);
             if(locked){
                 var pad=a.panel=Node(drawer,V(center.x,center.y+span.y*.16f,center.z+.052f),180);
                 pad.localScale=Vector3.one*.074f;
-                Machined(pad,Bow(),Vector3.zero,Chrome);
-                Plate(pad,0,-.49f,0,2.09f,1.47f,.39f,Brass,.15f);
-                for(int k=-1;k<=1;k++)Plate(pad,k*.51f,-.45f,-.227f,.43f,.78f,.117f,Iron);
+                LockCasting(pad,a.p,Run.Symbols[a.p]==null?2.134f:2.62f,-.491f);
+                for(int k=-1;k<=1;k++)Plate(pad,k*.51f,-.45f,-.287f,.43f,.73f,.117f,Iron);
                 Volume(pad,V(0,0,0),V(2.25f,2.52f,.56f));
             }
         }
@@ -104,7 +106,7 @@ public partial class Spring {
         }
     }
     void Fridge(){
-        var a=PropAt("fridge","",3.96f,0,8.21f,90,0,Steel);
+        var a=PropAt("fridge","",3.96f,0,8.21f,90,136,Steel);
         var t=a.transform;Shade(t,.91f,.75f);Volume(t,V(0,1,-.08f),V(.89f,2,.565f));
         B(t,0,1,-.313f,.89f,1.98f,.096f,"b7c5c4");
         foreach(int k in new[]{1,-1})B(t,k*.416f,1,-.048f,.056f,1.98f,.538f,White);

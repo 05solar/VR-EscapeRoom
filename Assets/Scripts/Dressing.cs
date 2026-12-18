@@ -8,7 +8,7 @@ public partial class Spring {
     }
     void KitchenFittings(Transform west,Transform north){
         void Upper(int index,float x,float z,float yaw,float width){
-            var a=PropAt("upperKitchen"+index,"",x,1.54f,z,yaw);
+            var a=PropAt("upperKitchen"+index,"",x,1.54f,z,yaw,84);
             var t=a.transform;
             Cabinet(a,V(width,.95f,.373f),0,0,true);
             Volume(t,V(0,.39f,-.12f),V(width,.77f,.113f));
@@ -41,7 +41,7 @@ public partial class Spring {
         foreach(int k in new[]{-1,1})Rod(hood,k*.399f,-.006f,.215f,.076f,.016f,Lamp);
         for(int j=0;j<4;j++)B(hood,.222f+j*.047f,.04f,.3f,.035f,.025f,.014f,j==0?Lamp:Black);
 
-        var island=PropAt("kitchenIsland","",5.54f,0,9.93f,-90);
+        var island=PropAt("kitchenIsland","",5.54f,0,9.93f,-90,105);
         var cart=island.transform;
         Shade(cart,1.14f,.62f);Volume(cart,V(0,.437f,0),V(1.14f,.874f,.62f));
         foreach(int i in new[]{-1,1})foreach(int j in new[]{-1,1}){
@@ -73,7 +73,7 @@ public partial class Spring {
             Rod(dining,i*.233f,.797f,-.19f,.331f,.034f,Cream);Rod(dining,i*.233f,.82f,-.19f,.256f,.017f,White);
             B(dining,i*.21f,.803f,-.466f,.026f,.03f,.227f,Steel).localEulerAngles=V(0,90,0);
         }
-        var canvasFrame=PropAt("print","",2.35f,1.57f,4.91f,180,35,Glass).transform;
+        var canvasFrame=PropAt("print","정원 사진",2.35f,1.57f,4.91f,180,0,Glass).transform;
         B(canvasFrame,0,0,0,.89f,.69f,.046f,Dark,true);B(canvasFrame,0,0,.03f,.81f,.61f,.02f,Cream);
         B(canvasFrame,0,0,.046f,.74f,.54f,.012f,Green);
         Disk(canvasFrame,.17f,.081f,.061f,.247f,.01f,"f2ba6e");

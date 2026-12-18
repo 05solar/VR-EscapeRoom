@@ -5,56 +5,44 @@ using System.Collections;
 using System.Collections.Generic;
 
 public partial class Spring {
-    AudioClip radioVoice;
     AudioSource voice,ambience;
     Dictionary<string,AudioClip> sounds=new Dictionary<string,AudioClip>();
     void InitSound(){
-        voice=gameObject.AddComponent<AudioSource>();voice.pitch=.87f;
-        bathSpeech=gameObject.AddComponent<AudioSource>();
-        bathShout=Resources.Load<AudioClip>("bathReaction");
-        bathSigh=Resources.Load<AudioClip>("bathRelief");
-        radioVoice=Resources.Load<AudioClip>("voice5");
-        var rand=new System.Random(12);
-        void Synth(string id,float hz,float duration,float noise){
-            int n=(int)(24000*duration);float[] data=new float[n];
-            float low=0;
-            for(int i=0;i<n;i++){
-                float t=i/24000f,k=t/duration,ang=t*hz*6.2831853f;
-                low=Mathf.Lerp(low,(float)rand.NextDouble()*2-1,hz>500?.84f:.084f);
-                float env=id=="air"?1:id=="wind"||id=="breath"?Mathf.Sin(k*Mathf.PI):Mathf.Exp(-6*k);
-                data[i]=env*((1-noise)*(.54f*Mathf.Sin(ang)+.23f*Mathf.Sin(ang*2.43f)) + noise*low);
-            }
-            var clip=AudioClip.Create(id,n,1,24000,false);clip.SetData(data,0);sounds[id]=clip;
+        voice=gameObject.AddComponent<AudioSource>();
+        foreach(var clip in Resources.LoadAll<AudioClip>("SFX")){
+            clip.LoadAudioData();
+            sounds.Add(clip.name,clip);
         }
-        var gulp=AudioClip.Create("gulp",7200,1,24000,false);
-        var bubbles=new float[7200];
-        for(int i=0;i<bubbles.Length;i++){
-            float t=i/24000f;
-            for(int j=0;j<3;j++){
-                float s=t-.073f*j;
-                if(s<0)continue;
-                bubbles[i]+=.54f*Mathf.Sin(6.283f*s*(165+72*j+950*s))*Mathf.Exp(-27*s)*Ease(0,.008f,s);
-            }
-        }
-        gulp.SetData(bubbles,0);sounds["gulp"]=gulp;
-        Synth("flush",77,2.32f,.96f);Synth("snap",1380,.095f,.51f);Synth("clack",510,.21f,.48f);
-        Synth("tick",1320,.083f,.62f);Synth("bell",693,2,.025f);Synth("wind",180,.28f,1);Synth("wood",154,.31f,.47f);
-        Synth("soft",64,.28f,.63f);Synth("metal",824,.57f,.22f);Synth("break",920,.47f,.97f);Synth("step",105,.18f,.61f);
-        Synth("door",247,.26f,.58f);Synth("breath",220,.8f,.99f);Synth("tile",388,.14f,.46f);Synth("glass",1821,.64f,.41f);Synth("air",44,4,.8f);
-        ambience=gameObject.AddComponent<AudioSource>();ambience.loop=true;ambience.clip=sounds["air"];ambience.volume=cfg.bgm*.00096f;ambience.Play();
+        ambience=gameObject.AddComponent<AudioSource>();ambience.loop=true;
+        cinemaSound=gameObject.AddComponent<AudioSource>();
+    }
+    void SetAmbience(string area){
+        bool outside=area=="forest"||area=="lake";
+        string id=outside?(r.phase=="forest"?"street":"forest"):"air";
+        if(ambience.clip==sounds[id])return;
+        ambience.clip=sounds[id];ambience.volume=cfg.bgm*.0016f;ambience.Play();
+    }
+    int shoeSide;
+    string Footfall(string surface){
+        // Keep left and right contacts alternating and vary the take for each foot.
+        shoeSide^=1;
+        if(shoeSide==0)return Random.value<.5f?surface:surface+"B";
+        return surface+(Random.value<.5f?"Alt":"C");
     }
     void Fx(string id,Vector3 at=default){
-        if(testing&&id=="wood")return;
+        bool foot=id=="step"||id=="tile"||id=="road"||id=="carpet";
+        float footLevel=id=="carpet"?.16f:id=="road"?.36f:.32f;
+        if(foot)id=Footfall(id);
+        var clip=sounds[id];
         var go=new GameObject(id);go.transform.position=at;
         var a=go.AddComponent<AudioSource>();a.spatialBlend=at==default?0:1;a.minDistance=1.7f;
-        a.pitch=Random.Range(.91f,1.09f);a.volume=cfg.fx*(id=="step"||id=="tick"?.0021f:.006f);
-        a.clip=sounds[id];a.Play();Destroy(go,3);
+        float gain=id=="breath"?.105f:foot?footLevel*(1-.53f*duck):id=="tick"?.22f:id=="ui"?.32f:.7f;
+        if(foot||id=="gulp"||id=="wood"||id=="bite")a.pitch=Random.Range(.965f,1.035f);
+        a.ignoreListenerPause=id=="ui";
+        a.volume=cfg.fx*.01f*gain;
+        a.clip=clip;a.Play();Destroy(go,clip.length/a.pitch+.1f);
     }
-    void PlayRadioMemo(){
-        voice.pitch=.87f;voice.spatialBlend=0;voice.volume=cfg.dialog*.01f;
-        voice.clip=radioVoice;voice.Play();
-        Tell(RadioMemo,radioVoice.length/voice.pitch);
-    }
+    void PlayRadioMemo()=>Tell(RadioMemo,4.6f);
     bool stowGrip,tracked=true,xrMenu,xrUse,xrSwing,xrClick,xrBag,xrPut,xrSkip,lastTrig,lastBag,lastMenu,lastAux,lastGrip,lastTurn,lastMove,lastFast;
     InputDevice primary,other;
     Vector3 origin,hand,off;

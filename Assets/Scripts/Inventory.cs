@@ -2,13 +2,14 @@ using UnityEngine;
 public partial class Spring {
     string pickupItem="",pickupText="";
     float pickupTime;
-    bool ShowPickupNotice=>pickupTime>0&&r.phase=="play"&&(panel==""||panel=="puzzle"&&puzzle==11&&r.Done(11));
+    bool ShowPickupNotice=>pickupTime>0&&r.phase=="play"&&(panel==""||panel=="puzzle"&&(puzzle==3||puzzle==11)&&r.Done(puzzle));
     void Collect(string item){
         if(!r.Take(item))return;
         Sync();
         NotifyPickup(item);
     }
     void NotifyPickup(string item){
+        Fx(item.Contains("열쇠")?"key":"pickup");
         pickupItem=item;
         string particle=(item[item.Length-1]-'가')%28==0?"를":"을";
         pickupText=item+particle+" 획득했다.";
@@ -22,10 +23,10 @@ public partial class Spring {
         Show("bag");
     }
     void PickupNotice(){
-        string button=vr?(cfg.single?"주손 보조 버튼":"보조손 보조 버튼")+"을":"E 키를";
+        string button=vr?(cfg.single?"주손 보조 버튼을":"보조손 보조 버튼을"):"E키를";
         float y=panel=="puzzle"?17:720;
         Label(pickupText,380,y+9,840,48,28,"ffffff",true,outline:true);
-        Label(button+" 누르면 가방을 열 수 있다.",380,y+58,840,46,22,"ffffff",true,outline:true);
+        Label(button+" 눌러 가방열기",380,y+58,840,46,22,"ffffff",true,outline:true);
     }
     string displayItem;
     Transform inHand;
@@ -61,6 +62,20 @@ public partial class Spring {
         }
         switch(s){
             case "야구방망이":var b=Node(t,Vector3.zero);Bat(b);b.localScale=Vector3.one*.31f;break;
+            case "황동 분침":
+                Disk(t,0,-.088f,0,.048f,.015f,Gold);Disk(t,0,-.088f,.009f,.021f,.005f,Black);
+                B(t,0,.008f,0,.014f,.205f,.011f,Gold);
+                B(t,0,.103f,0,.025f,.025f,.012f,Gold).localEulerAngles=V(0,0,45);break;
+            case "세라믹 퓨즈":
+                Rod(t,0,0,0,.053f,.143f,Cream);
+                foreach(int side in new[]{-1,1})Rod(t,0,side*.073f,0,.063f,.041f,Gold);
+                Rod(t,0,0,0,.055f,.014f,Red);break;
+            case "투광 필름":
+                for(int i=0;i<16;i++)if(System.Array.IndexOf(Apertures,i)<0)
+                    B(t,(i%4-1.5f)*.055f,(1.5f-i/4)*.055f,0,.056f,.056f,.008f,Green);
+                foreach(int side in new[]{-1,1}){
+                    B(t,.11f*side,0,0,.009f,.229f,.012f,Gold);B(t,0,.11f*side,0,.229f,.009f,.012f,Gold);
+                }break;
             case "배터리":MeshItem("aa-battery",.074f,.208f,.074f,0,20,-9);break;
             case "새 부리 열쇠":MeshItem("skeleton-key",.097f,.234f,.022f,0,0,-18);break;
             case "현관 열쇠":MeshItem("keychain-with-keys",.19f,.228f,.078f);break;
@@ -72,7 +87,7 @@ public partial class Spring {
             case "방송 엽서":MeshItem("postcard_set_01",.257f,.162f,.003f);break;
             case "예약표":MeshItem("clipboard",.172f,.032f,.245f,90);break;
             case "방송 메모":MeshItem("paper-envelope",.219f,.205f,.024f);break;
-            case "초":MeshItem("glass-candle-jar",.174f,.24f,.174f);break;
+            case "초":var wax=Node(t,Vector3.zero);wax.localScale=Vector3.one*.221f;Candle(wax);break;
             case "태엽축":
                 MeshItem("steel-bolt-and-nut",.092f,.219f,.092f);
                 MeshItem("metal-coil-spring",.099f,.128f,.099f,0,0,0,-.017f);break;
@@ -93,7 +108,7 @@ public partial class Spring {
         }
         if(Input.GetKey(KeyCode.R)||vr&&lastGrip)modelAngle+=Time.deltaTime*115;
         if(Input.GetMouseButton(0)&&Hover(350,476,245,166))modelAngle-=Input.GetAxis("Mouse X")*6;
-        propView.localEulerAngles=V(0,modelAngle,-18);
+        propView.localEulerAngles=V(0,modelAngle,0);
         itemCamera.Render();Box(351,483,237,155,"ffffff",1,itemTexture);
     }
 }

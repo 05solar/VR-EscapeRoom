@@ -8,7 +8,7 @@ CGPROGRAM
 #pragma target 3.0
 #pragma multi_compile_instancing
 #include "UnityCG.cginc"
-float _Part,_Scene,_Exposure;
+float _Part,_Scene,_Exposure,_Soot;
 sampler2D _Cloth;
 struct In {float4 vertex:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;UNITY_VERTEX_INPUT_INSTANCE_ID};
 struct Out {float4 vertex:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;UNITY_VERTEX_OUTPUT_STEREO};
@@ -24,6 +24,17 @@ Out vert(In v){
 float stroke(float d,float size){
     float aa=max(.001,fwidth(d)*.55);
     return 1-smoothstep(size-aa,size+aa,abs(d));
+}
+float cinderHash(float2 p){
+    float3 q=frac(p.xyx*float3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return frac((q.x+q.y)*q.z);
+}
+float cinderNoise(float2 p){
+    float2 q=floor(p),f=frac(p);
+    f=f*f*(3-2*f);
+    return lerp(lerp(cinderHash(q),cinderHash(q+float2(1,0)),f.x),
+                lerp(cinderHash(q+float2(0,1)),cinderHash(q+1),f.x),f.y);
 }
 fixed4 frag(Out i):SV_Target{
     bool studio=i.p.x>60;
@@ -73,7 +84,7 @@ fixed4 frag(Out i):SV_Target{
         col=lerp(col,float3(.008,.006,.009),slit);
     }
     if(studio){
-        col*=lerp(1,.39,smoothstep(.22,.8,-i.p.z));
+        if(i.p.x<105)col*=lerp(1,.39,smoothstep(.22,.8,-i.p.z));
     }else{
         if(_Scene==2){
             float dist=distance(i.p,_WorldSpaceCameraPos);
@@ -81,6 +92,21 @@ fixed4 frag(Out i):SV_Target{
             col=lerp(col,float3(.098,.161,.212),haze);
         }
         col*=_Exposure;
+    }
+    if(_Soot>0){
+        bool mask=_Part>1.5;
+        float2 coord=i.uv*(mask?float2(3.2,4.7):float2(9,12))+_Soot*11;
+        float dust=.57*cinderNoise(coord)+.28*cinderNoise(coord*2.8)+.15*cinderNoise(coord*9.4);
+        float burn=smoothstep(.33,.75,dust);
+        float3 warmth=float3(.22,.099,.043)*saturate(dot(n,float3(.12,.37,.91)));
+        if(mask){
+            float edge=smoothstep(.28,.95,length(i.uv*2-1));
+            float ash=saturate(.035+.6*burn+.21*edge);
+            col=lerp(col*1.64,float3(.042,.037,.034),ash)+.24*warmth;
+        }else{
+            col=lerp(col*1.36,float3(.04,.035,.035),.52*burn);
+            col+=.069*blue*rim+warmth*(.42+rim)+.079*smoothstep(.55,.79,dust);
+        }
     }
     return float4(col,1);
 }

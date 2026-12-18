@@ -14,8 +14,6 @@ public partial class Spring {
     Camera bathCam;
     Actor bathActor;
     Transform fist;
-    AudioSource bathSpeech;
-    AudioClip bathShout,bathSigh;
     Vector3 bathAnchor,sideView;
     Quaternion bathFacing;
     float startYaw;
@@ -31,15 +29,14 @@ public partial class Spring {
         else if(!vr&&Input.GetKeyDown(cfg.use))pending=BeginBathFilm;
     }
     void CloseFixture(){
-        if(atSink)tapOn=false;
-        else if(washing)running=false;
-        else {raised=false;Fx("soft");}
+        if(atSink){tapOn=false;Fx("valve");}
+        else if(washing){running=false;Fx("valve");}
+        else {raised=false;Fx("lidClose");}
         Show("");
     }
     void PrepareCutaway(){
         bathTime=0;bathHit=bathWind=bathSpoke=false;
         subTime=pickupTime=0;fade=0;
-        bathSpeech.Stop();
         if(!bathCam){
             bathCam=Node(null,Vector3.zero).gameObject.AddComponent<Camera>();
             bathCam.enabled=false;bathCam.nearClipPlane=.024f;
@@ -75,21 +72,16 @@ public partial class Spring {
         }
         PoseBath(0);
     }
-    void SayBath(AudioClip clip){
-        bathSpeech.pitch=r.hero==0?.77f:r.hero==1?.84f:r.hero==3?.93f:.89f;
-        bathSpeech.volume=cfg.dialog*.01f;
-        bathSpeech.clip=clip;bathSpeech.Play();
-    }
     void AdvanceBathFilm(float dt){
         bathTime+=dt;
         if(atSink){
             if(bathTime>=WashDuration)FinishBathFilm();
             return;
         }
-        if(!bathSpoke&&bathTime>=.62f){bathSpoke=true;SayBath(bathShout);}
-        if(!bathWind&&bathTime>=1.13f){bathWind=true;Fx("wind");}
+        bathSpoke=bathTime>=.62f;
+        if(!bathWind&&bathTime>=1.13f){bathWind=true;Fx("swing");}
         if(!bathHit&&bathTime>=BathImpact){
-            bathHit=true;Fx("soft");Fx("wood");
+            bathHit=true;Fx("punch");
             if(washing)running=false;
             else {flushAge=0;Fx("flush");raised=false;}
         }
@@ -98,7 +90,6 @@ public partial class Spring {
     }
     void ClearBathFilm(){
         if(atSink)ClearHandWash();
-        bathSpeech.Stop();
         if(bathActor){bathActor.gameObject.SetActive(false);Destroy(bathActor.gameObject);bathActor=null;}
         if(bathCam&&bathCam.targetTexture){
             var rt=bathCam.targetTexture;bathCam.targetTexture=null;rt.Release();Destroy(rt);
@@ -107,7 +98,7 @@ public partial class Spring {
     void FinishBathFilm(){
         if(!bathHit){CloseFixture();return;}
         Show("");fade=.36f;
-        SayBath(bathSigh);Tell(ReliefLine,2.32f);
+        Tell(ReliefLine,2.32f);
     }
     void BathScreen(){
         // A fixed cinema screen also keeps the VR user's head tracking independent of the shot.

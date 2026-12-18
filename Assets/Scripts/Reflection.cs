@@ -2,13 +2,11 @@ using UnityEngine;
 
 public partial class Spring {
     const int ReflectionLayer=29,GlassLayer=25;
-    const float GlassWidth=.99f,GlassHeight=1.35f;
     Camera reflectionCam;
     Material glassSurface;
-    Renderer mirrorPane;
+    Renderer mirrorPane,closetPane;
     Actor reflectionBody;
     int reflectedHero;
-    float priorStep,stride;
     readonly Plane[] planes=new Plane[6];
     Material Silhouette=>Mat("07080a");
     Transform reflectedItem;
@@ -43,17 +41,29 @@ public partial class Spring {
             glassSurface.mainTexture=new RenderTexture(768,960,24){antiAliasing=2};
             glassSurface.SetTexture("_RightTex",vr?new RenderTexture(768,960,24):glassSurface.mainTexture);
         }
-        var t=Shape(wall,V(0,1.51f,-.19f),V(GlassWidth,GlassHeight,1),Black,PrimitiveType.Quad,false);
+        var t=Shape(wall,V(0,1.51f,-.19f),V(.99f,1.35f,1),Black,PrimitiveType.Quad,false);
         t.gameObject.layer=GlassLayer;
+        closetPane=null;
         mirrorPane=t.GetComponent<Renderer>();
         mirrorPane.sharedMaterial=glassSurface;
-        reflectionBody=null;priorStep=walk;stride=0;
+        reflectionBody=null;
+    }
+    void DressingMirror(Transform wall){
+        B(wall,0,1,0,1.14f,2.12f,.08f,Dark,true);
+        B(wall,0,1,.041f,1.076f,2.054f,.012f,Gold);
+        var pane=Shape(wall,V(0,1,.051f),V(1.05f,2.03f,1),Black,PrimitiveType.Quad,false);
+        pane.gameObject.layer=GlassLayer;
+        closetPane=pane.GetComponent<Renderer>();
+        closetPane.sharedMaterial=glassSurface;
     }
     void UpdateReflection(float dt){
         if((r.phase!="home"&&r.phase!="play")||!mirrorPane||Menu)return;
-        if((eye.position-mirrorPane.transform.position).sqrMagnitude>64)return;
+        // Opposite ends of the house, separated by walls. Only the nearer mirror needs an eye pass.
+        var visible=closetPane&&eye.position.x>9?closetPane:mirrorPane;
+        if(!visible.gameObject.activeInHierarchy)return;
+        if((eye.position-visible.transform.position).sqrMagnitude>64)return;
         GeometryUtility.CalculateFrustumPlanes(cam,planes);
-        if(!GeometryUtility.TestPlanesAABB(planes,mirrorPane.bounds))return;
+        if(!GeometryUtility.TestPlanesAABB(planes,visible.bounds))return;
         if(!reflectionBody||reflectedHero!=r.hero){
             if(reflectionBody){reflectionBody.gameObject.SetActive(false);Destroy(reflectionBody.gameObject);}
             var avatar=Figure(world,body.position,r.hero<0?2:r.hero);
@@ -69,17 +79,15 @@ public partial class Spring {
         var pos=eye.position;pos.y=body.position.y;
         float yaw=vr?eye.eulerAngles.y:r.yaw;
         a.transform.SetPositionAndRotation(pos,Quaternion.Euler(0,yaw,0));
-        stride=Mathf.MoveTowards(stride,walk-priorStep>.001f?1:0,dt*9);
-        priorStep=walk;
         BasePose(a,elapsed);
+        WalkCycle(a,walk,StepLength,stride*(1-.82f*duck),travelAxis);
         float low=Mathf.Clamp01((1.59f-eye.localPosition.y)/.7f);
         float pitch=Mathf.DeltaAngle(0,eye.eulerAngles.x);
-        b[0].localPosition+=V(0,-low*.66f+.018f*stride*Mathf.Abs(Mathf.Sin(walk*5)),0);
+        b[0].localPosition+=V(0,-low*.66f,0);
         b[1].localRotation*=Quaternion.Euler(11*low,0,0);
         b[4].localRotation*=Quaternion.Euler(Mathf.Clamp(pitch,-35,40)-10*low,0,0);
         for(int j=0;j<2;j++){
-            float step=Mathf.Sin(walk*5)*stride*(j==0?1:-1);
-            b[5+3*j].localRotation*=Quaternion.Euler(-15*step-10*low,0,0);
+            b[5+3*j].localRotation*=Quaternion.Euler(-10*low,0,0);
             int handIndex=vr&&cfg.left?j:1-j;
             if(handRig&&sleeves[handIndex]){
                 Vector3 goal=sleeves[handIndex].position;
@@ -103,7 +111,7 @@ public partial class Spring {
                     if(reflectedGrips[j])reflectedGrips[j].gameObject.SetActive(closed);
                 }
             }
-            b[11+3*j].localRotation*=Quaternion.Euler(-73*low+20*step,0,0);
+            b[11+3*j].localRotation*=Quaternion.Euler(-73*low,0,0);
             b[12+3*j].localRotation*=Quaternion.Euler(146*low,0,0);
         }
         if(a.easy){
@@ -112,26 +120,26 @@ public partial class Spring {
         }
         ReflectHeldItem();
         if(vr&&cam.stereoEnabled){
-            RenderEye(cam.GetStereoViewMatrix(Camera.StereoscopicEye.Left).inverse.GetColumn(3),glassSurface.mainTexture);
-            RenderEye(cam.GetStereoViewMatrix(Camera.StereoscopicEye.Right).inverse.GetColumn(3),glassSurface.GetTexture("_RightTex"));
-        }else RenderEye(eye.position,glassSurface.mainTexture);
+            RenderEye(visible.transform,cam.GetStereoViewMatrix(Camera.StereoscopicEye.Left).inverse.GetColumn(3),glassSurface.mainTexture);
+            RenderEye(visible.transform,cam.GetStereoViewMatrix(Camera.StereoscopicEye.Right).inverse.GetColumn(3),glassSurface.GetTexture("_RightTex"));
+        }else RenderEye(visible.transform,eye.position,glassSurface.mainTexture);
     }
     void ReflectBathShot(Vector3 view){
         int oldMask=reflectionCam.cullingMask;
         reflectionCam.cullingMask=1|(1<<(atSink?2:BathLayer));
-        try{RenderEye(view,glassSurface.mainTexture);}
+        try{RenderEye(mirrorPane.transform,view,glassSurface.mainTexture);}
         finally{reflectionCam.cullingMask=oldMask;}
     }
     // The glass edges define the off-centre frustum for each eye.
-    void RenderEye(Vector3 view,Texture image){
-            var pane=mirrorPane.transform;
+    void RenderEye(Transform pane,Vector3 view,Texture image){
+            var size=pane.lossyScale;
             var delta=view-pane.position;
             float d=Vector3.Dot(delta,pane.forward);
             if(d<.035f)return;
             float x=Vector3.Dot(delta,pane.right),y=Vector3.Dot(delta,pane.up);
             reflectionCam.transform.SetPositionAndRotation(view-2*d*pane.forward,pane.rotation);
             reflectionCam.targetTexture=(RenderTexture)image;
-            reflectionCam.projectionMatrix=Matrix4x4.Frustum(-GlassWidth/2-x,GlassWidth/2-x,-GlassHeight/2-y,GlassHeight/2-y,d,25);
+            reflectionCam.projectionMatrix=Matrix4x4.Frustum(-size.x/2-x,size.x/2-x,-size.y/2-y,size.y/2-y,d,25);
             reflectionCam.Render();
     }
 }

@@ -10,42 +10,13 @@ public partial class Spring {
     const float ReleaseTime=11.52f,HitWater=12.36f;
     readonly Transform[] spray=new Transform[76];
     Mesh cord;
-    void FilmSounds(){
-        cinemaSound=gameObject.AddComponent<AudioSource>();
-        var rng=new System.Random(946);
-        void Render(string name,float seconds){
-            int n=(int)(24000*seconds);var samples=new float[n];
-            float slow=0,fast=0;
-            for(int i=0;i<n;i++){
-                float t=i/24000f,rnd=(float)rng.NextDouble()*2-1;
-                slow=Mathf.Lerp(slow,rnd,.046f);fast=Mathf.Lerp(fast,rnd,.62f);
-                float a;
-                if(name=="mist")a=(fast*.24f+slow*.9f)*Ease(0,.62f,t)*(1-Ease(3.2f,4.8f,t))*(.85f+.12f*Mathf.Sin(4*t));
-                else if(name=="lake"){
-                    a=Ease(0,.033f,t)*(.44f*Mathf.Sin(6.28f*t*(89-62*t))*Mathf.Exp(-9*t)
-                        +slow*3.7f*Mathf.Exp(-2.2f*t)+fast*.32f*Mathf.Exp(-1.72f*t));
-                    a+=fast*.18f*Ease(.15f,.39f,t)*Mathf.Exp(-2*t)*(1+Mathf.Sin(36*t));
-                }else{
-                    a=0;
-                    foreach(float when in KnockTimes){
-                        float u=t-when;if(u<0||u>.29f)continue;
-                        a+=(.42f*Mathf.Sin(779*u)+.17f*Mathf.Sin(1351*u)+.24f*fast)*Mathf.Exp(-29*u);
-                    }
-                }
-                samples[i]=Mathf.Clamp(a,-.94f,.94f);
-            }
-            var clip=AudioClip.Create(name,n,1,24000,false);clip.SetData(samples,0);sounds[name]=clip;
-        }
-        Render("mist",5);Render("lake",2.8f);Render("knocks",1.7f);
-    }
-    static readonly float[] KnockTimes={.08f,.89f,1.15f};
     void SoundCue(string id){cinemaSound.PlayOneShot(sounds[id],cfg.fx*.008f);}
     void BeginMist(){
         haze=Shape(eye,V(0,0,.16f),V(1.8f,1.4f,1),White,PrimitiveType.Quad,false);
         haze.name="Room mist";haze.gameObject.layer=2;
         if(!fogMaterial)fogMaterial=new Material(Resources.Load<Shader>("RoomMist"));
         haze.GetComponent<Renderer>().sharedMaterial=fogMaterial;fogMaterial.SetFloat("_Age",0);
-        SoundCue("mist");Fx("bell");Cue(0,0,"zero");
+        SoundCue("mist");Fx("bell");
     }
     void TimeoutFilm(float t){
         if(t<5.25f){
@@ -58,15 +29,9 @@ public partial class Spring {
             BuildWorld("lake");EnableScreen();
             ShotCamera.backgroundColor=C("192936");
         }
-        if(t<15.85f){
-            Cue(1,5.52f,"pier");Cue(2,8.24f,"reply");
-            PierShot(t);
-            fade=.38f*(1-Ease(5.25f,5.99f,t)+Ease(14.78f,15.79f,t));
-        }else{
-            lakeRoot.gameObject.SetActive(false);
-            Cue(3,15.98f,"answer");Recording(t-15.85f,true);
-            fade=.38f*(1-Ease(15.85f,16.33f,t)+Ease(19.35f,FailureLength,t));
-        }
+        Cue(0,7.86f,"pier");
+        PierShot(t);
+        fade=.5f*(1-Ease(5.25f,5.99f,t)+Ease(14.78f,FailureLength,t));
     }
     void Lake(){
         lakeRoot=Node(world,Vector3.zero);lakeRoot.name="Midnight jetty";

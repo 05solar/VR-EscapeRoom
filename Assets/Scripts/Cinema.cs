@@ -1,22 +1,9 @@
 using UnityEngine;
 public partial class Spring {
     RenderTexture previewRT,filmRT;
-    Transform portrait;
     Camera previewCam,filmCam;
     bool filmMode;
     string Shirt(int h)=>new[]{"455668","7f3eee2","8e3434","8eafc3"}[h];
-    void Preview(){
-        if(!previewRT){
-            previewRT=new RenderTexture(736,860,24){antiAliasing=2};
-            previewCam=Node(null,V(45,.9f,3),180).gameObject.AddComponent<Camera>();
-            previewCam.orthographic=true;previewCam.orthographicSize=1.06f;previewCam.targetTexture=previewRT;
-            previewCam.clearFlags=CameraClearFlags.SolidColor;previewCam.backgroundColor=C("526965");previewCam.enabled=false;
-            previewCam.stereoTargetEye=StereoTargetEyeMask.None;
-        }
-        if(portrait){portrait.gameObject.SetActive(false);Destroy(portrait.gameObject);}
-        portrait=Figure(null,V(45,0,0),pick);portrait.localEulerAngles=V(0,pick==0?0:-13,0);
-        previewCam.Render();
-    }
     float joinGrip;
     Mesh fittedPalm,fittedGrip;
     void FitPalm(Transform t){
@@ -101,7 +88,12 @@ public partial class Spring {
             }
         }
         else{
-            float t=swingAge,bob=.013f*Mathf.Sin(walk*5)+.003f*Mathf.Sin(elapsed*2.4f);
+            float t=swingAge;
+            float phase=FootPhase;
+            float pace=stride*(1-.42f*duck);
+            float swing=pace*Mathf.Cos(phase-.22f)*travelAxis.y;
+            float side=pace*Mathf.Sin(phase);
+            float bob=-.007f*pace*Mathf.Cos(phase*2-.34f)+.003f*Mathf.Sin(elapsed*2.4f);
             Vector3 ready=V(.218f,(r.hero==3?-.194f:-.17f)+bob,.399f);
             var rot=Quaternion.Euler(r.hero==3?33:22,0,-9);
             joinGrip=Mathf.MoveTowards(joinGrip,both?1:0,testing?1:Time.unscaledDeltaTime*(swingAge<.2f?14:6));
@@ -109,6 +101,8 @@ public partial class Spring {
             float breath=Mathf.Sin(elapsed*2.4f);
             ready+=V(-.128f,.083f,.064f)*weight+V(.004f*Mathf.Sin(elapsed*1.2f),0,.004f*breath);
             rot*=Quaternion.Euler(1.15f*breath,0,-4*weight+.75f*Mathf.Sin(elapsed*1.2f));
+            ready+=V(-.009f*side,.005f*swing,.012f*swing)*(1-.53f*weight);
+            rot*=Quaternion.Euler(-1.8f*swing,-1.6f*side,.93f*side);
             var pos=ready;
             if(armed&&t<.54f){
                 var rear=V(.31f,-.093f,.221f);var cock=Quaternion.Euler(-26,0,-29);
@@ -123,13 +117,15 @@ public partial class Spring {
                 else Arc(follow,ready,finish,rot,Ease(.3f,.54f,t));
             }
             var pose=V(-14,-13,9);
+            float arc=.044f*swing;
+            float lift=.009f*pace*Mathf.Sin(phase+.32f);
             if(r.hero==0&&armed)pos+=V(0,.01f,.074f);
-            handRig.localPosition=armed?pos:V(.213f,-.18f+bob,.407f+.028f*Mathf.Cos(walk*5));
-            handRig.localRotation=armed?rot:Quaternion.Euler(pose);
-            var freePos=V(-.213f,-.182f-bob-(armed?.09f*Mathf.Sin(Mathf.PI*Mathf.Clamp01(t/.49f)):0),.407f-.028f*Mathf.Cos(walk*5));
+            handRig.localPosition=armed?pos:V(.213f-.01f*side,-.18f+bob+lift,.407f+arc);
+            handRig.localRotation=armed?rot:Quaternion.Euler(pose+V(-5*swing,0,2*side));
+            var freePos=V(-.213f-.01f*side,-.182f+bob-lift-(armed?.09f*Mathf.Sin(Mathf.PI*Mathf.Clamp01(t/.49f)):0),.407f-arc);
             float reach=Mathf.Sin(Mathf.PI*weight);
             offHand.localPosition=Vector3.Lerp(freePos,pos-rot*Vector3.up*HandGap(),weight)+V(-.016f,.034f,.046f)*reach;
-            offHand.localRotation=Quaternion.Slerp(Quaternion.Euler(pose.x,-pose.y,-pose.z),rot,weight);
+            offHand.localRotation=Quaternion.Slerp(Quaternion.Euler(pose.x+5*swing,-pose.y,-pose.z+2*side),rot,weight);
         }
         if(r.hero==0){MoveEasyHands(armed,both);return;}
         for(int j=0;j<2;j++){
@@ -152,17 +148,17 @@ public partial class Spring {
         }
     }
     Transform forestVan;
-    void ParkVan(){
+    void ParkVan(Transform street){
         // Pivot at the rear bumper, just beyond the end of the walk.
-        forestVan=Node(world,V(.1f,-.012f,10.32f),-17);
-        forestVan.name="Forest van";
+        forestVan=Node(street,V(-1.62f,-.012f,AmbushOffset+10.32f),-5);
+        forestVan.name="Alley van";
         var center=Node(forestVan,V(0,0,2.31f));
         var model=Art(center,"compact-cargo-van",Vector3.zero,V(2.25f,2.06f,4.62f));
         var paint=model.GetComponent<Renderer>().sharedMaterial;
         paint.color=new Color(.73f,.73f,.74f);
         paint.SetFloat("_Kind",10);
-        var rear=forestVan.position;
-        var axis=forestVan.forward;
+        var rear=forestVan.localPosition;
+        var axis=forestVan.localRotation*Vector3.forward;
         Shader.SetGlobalVector("_VanRear",new Vector4(rear.x,rear.z,axis.x,axis.z));
         Shade(Node(center,V(0,.012f,0)),2.08f,4.5f);
         foreach(int side in new[]{-1,1})
@@ -170,27 +166,30 @@ public partial class Spring {
                 Shade(Node(center,V(.77f*side,.012f,axle)),.09f,.26f);
     }
     void Forest(){
-        bool intro=r.phase!="end";
+        // Keep the saved phase identifier. Only the ending still uses woodland.
+        if(r.phase=="end"&&r.Demolition)BuildRuins();
+        else if(r.phase=="forest")Alley(world,false);
+        else Woodland();
+        OutdoorCast();
+    }
+    void Woodland(){
         var rand=new System.Random(946);
         B(world,0,-.12f,4,24,.21f,30,"536747");
-        for(int i=-50;i<=170;i++){
-            float turnout=intro?Ease(82,116,i)*(1-Ease(148,169,i)):0;
-            B(world,.32f*Mathf.Sin(i*.063f)-turnout,-.052f,i*.1f,2.48f+.08f*Mathf.Sin(5*i)+3.18f*turnout,.1f,.101f,"a98b66");
-        }
+        for(int i=-50;i<=170;i++)
+            B(world,.32f*Mathf.Sin(i*.063f),-.052f,i*.1f,2.48f+.08f*Mathf.Sin(5*i),.1f,.101f,"a98b66");
         for(int i=0;i<52;i++){
             float side=i%2==0?1:-1;
             float x=side*(3.3f+(float)rand.NextDouble()*8.6f),z=(float)rand.NextDouble()*23-5;
-            if(z<(intro?10.2f:7)&&x<0&&x> -6.6f)continue;
+            if(z<7&&x<0&&x> -6.6f)continue;
             Art(world,i%3==0?"birch-tree-cluster":"tall-green-pine-tree",V(x,i%3==0?-1.2f:-.16f,z),V(0,7.1f+(float)rand.NextDouble()*4,0),i*41);
-            if(i<28&&Mathf.Abs(z-3)>1.3f&&(!intro||z<8||z>15))Art(world,"sword-fern-plant",V(side*(1.8f+.25f*(i%5)),-.335f,z),V(0,.71f,0),i*27);
+            if(i<28&&Mathf.Abs(z-3)>1.3f)Art(world,"sword-fern-plant",V(side*(1.8f+.25f*(i%5)),-.335f,z),V(0,.71f,0),i*27);
         }
         for(int i=-2;i<=2;i++)Art(world,"old-oak-tree",V(i*4,-.17f,16+Mathf.Cos(i)),V(0,7+i%2,0),i*40);
         Furn("benchWood",1.91f,3,1.81f,.49f,.6f,-90,0,"table");
-        if(intro)ParkVan();
-        else{
-            Shader.SetGlobalVector("_VanRear",Vector4.zero);
-            for(int i=0;i<10;i++)B(world,0,.047f,8+i*.216f,2.8f,.12f,.21f,Oak);
-        }
+        Shader.SetGlobalVector("_VanRear",Vector4.zero);
+        for(int i=0;i<10;i++)B(world,0,.047f,8+i*.216f,2.8f,.12f,.21f,Oak);
+    }
+    void OutdoorCast(){
         heroBody=Figure(world,V(0,0,4),r.hero);Shade(heroBody,.6f,1.26f);
         heroBody.gameObject.SetActive(r.phase!="forest");
         if(r.phase=="end")heroBody.rotation=Quaternion.Euler(0,165,0);
@@ -203,41 +202,41 @@ public partial class Spring {
         heroBody.gameObject.SetActive(true);
         BeginAmbush();
         foreach(var a in robes)a.gameObject.SetActive(true);
-        EnableScreen();elapsed=-6.52f;player.enabled=false;
-        MessageShot(elapsed);
+        EnableScreen();player.enabled=false;
+        Abduction(0);
     }
     bool Tape=>r.bag.Contains("녹음테이프");
     string EndingTitle(){
-        if(r.result=="시간 초과")return "다음 사연";
-        if(Tape&&r.Done(11))return "두 사람의 귀가";
-        if(Tape)return "두 번 천천히, 한 번 빨리";
-        if(r.Done(11))return "막내의 신청곡";
-        return new[]{"벗어 둔 가면","마지막 캐치볼","빈자리","끊지 마세요"}[r.hero];
+        if(r.result=="시간 초과")return "배드 엔딩";
+        if(r.Demolition)return "파괴왕 · 몸이 좋으면 머리는 고생하지 않는다";
+        if(Tape&&r.Done(11))return "전원 탈락";
+        if(Tape)return "시연 영상";
+        if(r.Done(11))return "302호의 무전";
+        return new[]{"재촬영 거절","참가자 17호","졸업 작품 시연회","동종 업계의 신고"}[r.hero];
     }
     void Movie(float dt){
         skip=Input.GetKey(KeyCode.Space)||xrSkip?skip+dt:0;
         bool jump=skip>=1;
-        if(r.phase=="abduct"){
-            if(elapsed<0)MessageShot(elapsed);
-            else{
-                foreach(var actor in robes)if(!actor.gameObject.activeSelf)actor.gameObject.SetActive(true);
-                Abduction(elapsed);
-                Cue(2,1.81f,"van");Cue(3,4.52f,"twin");
-            }
+        if(r.phase=="news"){
+            if(jump)FinishNews();else NewsFilm(elapsed);
+        }else if(r.phase=="abduct"){
+            Abduction(elapsed);
+            Cue(0,AmbushLead+2.89f,"drag");
             if(jump||elapsed>=AmbushLead+6.7f)BeginTV();
         }else if(r.phase=="tv"){
             // Keep the broadcast framed. Mouse look resumes when control returns.
-            if(jump||subIndex==8&&elapsed>=nextLine){Play();return;}
-            if(elapsed>=nextLine){
-                string id="tv"+(++subIndex);
-                nextLine=elapsed+Say(id,true)+.3f;
+            if(jump){Play();return;}
+            if(elapsed>=Mathf.Max(.5f,nextLine)){
+                if(subIndex+1>=HostLines.Length){Play();return;}
+                // The recording includes each dramatic pause and the tail before play.
+                nextLine=elapsed+Say(HostLines[++subIndex]);
             }
         }else if(r.phase=="end"){
             bool fail=r.result=="시간 초과";
             if(!jump){
                 if(fail)TimeoutFilm(elapsed);else Success(elapsed);
             }
-            if(jump||elapsed>=(fail?FailureLength:SuccessLength)){
+            if(jump||elapsed>=(fail?FailureLength:r.Demolition?DemolitionLength:SuccessLength)){
                 StopCinema();r.phase="result";fade=subTime=0;Show("");Save();
                 if(fail)Place(V(3.1f,1.37f,2.55f),-90,5);
             }

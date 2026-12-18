@@ -2,6 +2,7 @@ using UnityEngine;
 
 public partial class Spring {
     const int StudioLayer=28;
+    static readonly string[] HostLines={"tv0","tv1","tv2","tv3","tv4","tv5","tv6","tv7","tv8"};
     Camera feedCamera;
     RenderTexture signal;
     Material monitor,backdrop;
@@ -47,26 +48,36 @@ public partial class Spring {
         foreach(var t in studio.GetComponentsInChildren<Transform>())t.gameObject.layer=StudioLayer;
         AnimateTV();
     }
-    void AnimateTV(){
-        if(!studio||!studio.gameObject.activeInHierarchy)return;
-        float t=elapsed,volume=0;
+    void FollowSpeech(){
+        float volume=0;
         if(voice.isPlaying){
             voice.GetOutputData(speechSamples,0);
-            foreach(float sample in speechSamples)volume+=sample*sample;
-            volume=Mathf.Sqrt(volume/speechSamples.Length)*14;
+            foreach(float s in speechSamples)volume+=s*s;
         }
-        articulation=Mathf.Lerp(articulation,Mathf.Clamp01(volume),1-Mathf.Exp(-23*Time.unscaledDeltaTime));
-        float look=subIndex==7?1:0,laugh=subIndex==8?articulation:0;
+        articulation=Mathf.Lerp(articulation,Mathf.Clamp01(Mathf.Sqrt(volume/speechSamples.Length)*9),1-Mathf.Exp(-28*Time.unscaledDeltaTime));
+    }
+    void AnimateTV(){
+        if(!studio||!studio.gameObject.activeInHierarchy)return;
+        float t=elapsed;
+        FollowSpeech();
+        float lineTime=voice.clip?Mathf.Clamp01(1+(t-nextLine)/voice.clip.length):0;
+        float look=subIndex==5?Ease(.05f,.18f,lineTime)*(1-Ease(.48f,.65f,lineTime)):0;
+        float nod=subIndex==8?Ease(.35f,.52f,lineTime)*(1-Ease(.55f,.76f,lineTime)):0;
         var current=hostHead.localRotation;
-        var head=Quaternion.Euler(1.2f+3*Mathf.Sin(t*2.3f)+articulation*3+6*laugh,
+        var head=Quaternion.Euler(1.2f+3*Mathf.Sin(t*2.3f)+articulation*3+6*nod,
             5*Mathf.Sin(t*1.36f)-look*23,3*Mathf.Sin(t*1.7f)+4*look);
         hostHead.localRotation=Quaternion.Slerp(current,head,1-Mathf.Exp(-7*Time.unscaledDeltaTime));
-        hostChest.localRotation=Quaternion.Euler(2.8f+1.7f*Mathf.Sin(t*1.9f)+laugh*2.5f,4*Mathf.Sin(t*.9f),1.25f*Mathf.Sin(t));
+        hostChest.localRotation=Quaternion.Euler(2.8f+1.7f*Mathf.Sin(t*1.9f)+nod*2.5f,4*Mathf.Sin(t*.9f),1.25f*Mathf.Sin(t));
         feedCamera.transform.localPosition=V(.018f*Mathf.Sin(.76f*t),1.667f,1.39f-.123f*Ease(0,12,t));
         feedCamera.Render();
     }
     void OnDestroy(){
         DisposeXRComfort();
+        DisposeNews();
+        DisposeLineup();
+        StopScreening();
+        if(storeGlow)Destroy(storeGlow);
+        if(sodiumGlow)Destroy(sodiumGlow);
         if(signal)signal.Release();
         if(detailTexture){detailTexture.Release();Destroy(detailTexture);}
         foreach(var m in metalFinish.Values)Destroy(m);

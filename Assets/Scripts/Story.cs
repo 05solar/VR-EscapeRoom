@@ -2,27 +2,36 @@ using UnityEngine;
 using System.Collections.Generic;
 
 public partial class Spring {
-    const float FailureLength=20.1f,SuccessLength=28f;
-    readonly Dictionary<string,(string line,float pitch,AudioClip clip)> script=new Dictionary<string,(string,float,AudioClip)>();
+    const float FailureLength=15.85f,SuccessLength=28f;
+    readonly Dictionary<string,(string line,float seconds,AudioClip clip)> script=new Dictionary<string,(string,float,AudioClip)>();
     float nextLine;
     Camera ShotCamera=>vr?filmCam:cam;
     void LoadStory(){
         foreach(string line in Resources.Load<TextAsset>("Story").text.Split('\n')){
             if(string.IsNullOrWhiteSpace(line))continue;
             var parts=line.Trim().TrimStart('\uFEFF').Split('|');
-            script[parts[0]]=(parts[2],float.Parse(parts[1],System.Globalization.CultureInfo.InvariantCulture),Resources.Load<AudioClip>("Story/"+parts[0]));
+            float duration=float.Parse(parts[1],System.Globalization.CultureInfo.InvariantCulture);
+            bool byHero=parts[0]=="powerWalk";
+            bool voiced=byHero||parts[0].StartsWith("news")||parts[0].StartsWith("tv")||parts[0]=="pier"||parts[0].StartsWith("plea")||parts[0].StartsWith("protest");
+            for(int i=0;i<(byHero?Run.Jobs.Length:1);i++){
+                string key=byHero?parts[0]+i:parts[0];
+                var clip=voiced?Resources.Load<AudioClip>("Story/"+key):null;
+                if(clip)clip.LoadAudioData();
+                script[key]=(parts[2],duration,clip);
+            }
         }
-        FilmSounds();
     }
-    float Say(string id,bool onTV=false){
-        var cue=script[id];voice.Stop();voice.clip=cue.clip;
-        voice.pitch=cue.pitch;voice.volume=cfg.dialog*.01f;
-        voice.spatialBlend=onTV?.52f:0;voice.minDistance=4;
-        if(onTV)voice.transform.position=screen.position;
-        float duration=cue.clip?cue.clip.length/cue.pitch:4;
-        if(cue.clip)voice.Play();
-        if(cfg.caption||!cue.clip)Tell(cue.line,duration);
-        return duration;
+    float Say(string id){
+        var cue=script[id];
+        voice.Stop();voice.clip=cue.clip;
+        if(!cue.clip){
+            float seconds=cue.seconds>0?cue.seconds:4;
+            Tell(cue.line,seconds,true);
+            return seconds;
+        }
+        voice.volume=cfg.dialog*.01f;voice.Play();
+        if(cfg.caption)Tell(cue.line,id.StartsWith("powerWalk")?Mathf.Max(cue.seconds,cue.clip.length):cue.clip.length,true);
+        return cue.clip.length;
     }
     void Cue(int index,float at,string id){
         if(elapsed<at||subIndex>=index)return;
@@ -42,38 +51,30 @@ public partial class Spring {
         filmCam.enabled=true;
     }
     void StopCinema(){
+        ClearRuins();signedBall=brokenCamera=shards=null;
         filmMode=false;nextLine=0;
+        if(wallVoice)wallVoice.Stop();
         if(filmCam)filmCam.enabled=false;
         if(voice)voice.Stop();
         if(haze){haze.gameObject.SetActive(false);Destroy(haze.gameObject);haze=null;}
         if(lakeRoot)lakeRoot.gameObject.SetActive(false);
         if(cinemaSound)cinemaSound.Stop();
         if(cam)cam.backgroundColor=C("182938");
-        shoreBuilt=lastScene=recordScene=heardKnocks=false;finalLight=null;twin=null;
+        shoreBuilt=lastScene=recordScene=false;finalLight=verdict=stampSeal=null;
     }
     void Frame(Vector3 from,Vector3 focus,float fov){
         var c=ShotCamera;c.transform.SetPositionAndRotation(from,Quaternion.LookRotation(focus-from));
         c.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(fov*.5f*Mathf.Deg2Rad)*Mathf.Max(1,1.7778f/c.aspect));
     }
-    void MessageShot(float t){
-        Cue(0,-6.53f,"phone");Cue(1,-3.52f,"answer");
-        float k=Ease(-6.52f,0,t);
-        foreach(var actor in robes)actor.gameObject.SetActive(t>=-.07f);
-        var a=heroBody.GetComponent<Actor>();
-        heroBody.SetPositionAndRotation(V(0,0,3.65f),Quaternion.Euler(0,146+34*k,0));
-        BasePose(a,t+6.52f);
-        a.bone[4].localRotation*=Quaternion.Euler(8-13*k,-34*k,0);
-        Frame(V(1.2f,1.6f,1.4f+.48f*k),V(.26f,1.39f,3.65f),38);
-        fade=Mathf.Max(fade,.37f*Ease(-.21f,-.06f,t));
-    }
     bool lastScene,recordScene;
     static readonly string[] After={"easy","normal","hard","grad"};
     void Success(float t){
+        if(r.Demolition){DemolitionShot(t);return;}
         if(t<8){
-            Cue(0,0,r.result=="현관"?"front":"cargo");Cue(1,4,"deny");
+            Cue(0,0,r.result=="현관"?"front":"cargo");Cue(1,4,"motive");
             var hero=heroBody.GetComponent<Actor>();
             float step=Mathf.Min(t,3.2f),turn=Ease(2.8f,4.6f,t);
-            BasePose(hero,step,t<3.2f?1:0);
+            WalkingHero(hero,t,step/.8f,.256f,1-Ease(2.55f,3.2f,t));
             heroBody.SetPositionAndRotation(V(0,0,3.8f-step*.32f),Quaternion.Euler(0,165-127*turn,0));
             hero.bone[4].localRotation*=Quaternion.Euler(1,-33*Ease(2.1f,3,t),0);
             for(int i=0;i<3;i++){
@@ -87,6 +88,7 @@ public partial class Spring {
             if(t>7.45f)fade=.37f*Ease(7.45f,7.95f,t);
             return;
         }
+        if(t>=8&&PitchEnding){PitchFilm(t);return;}
         if(t<14.45f){
             if(!lastScene){
                 lastScene=true;LastShot();
@@ -105,56 +107,63 @@ public partial class Spring {
             return;
         }
         bool memo=r.Done(11);
-        if((Tape||memo)&&t>21.76f&&!heardKnocks){heardKnocks=true;SoundCue("knocks");}
-        Cue(3,14.45f,Tape?"tape":memo?"radio":"missing");
-        Cue(4,18.55f,Tape?(memo?"both":"knock"):memo?"both":"request");
-        Cue(5,23.27f,Tape&&memo?"safe":Tape||memo?"rescue":"wait");
+        Cue(3,14.45f,Tape?"tape":memo?"radio":"report");
+        Cue(4,18.55f,Tape?(memo?"both":"faculty"):memo?"dispatch":"statement");
+        Cue(5,23.27f,Tape?(memo?"verdict":"film"):memo?"van":"survey");
         if(Tape&&memo&&t>=23.24f){
-            Reunion(t-23.24f);
+            Review(t-23.24f);
             fade=.37f*(1-Ease(23.24f,23.64f,t)+Ease(27.32f,28,t));return;
         }
-        Recording(t-14.45f,false);
+        Recording(t-14.45f);
         fade=.37f*(1-Ease(14.45f,14.94f,t)+(Tape&&memo?Ease(22.91f,23.24f,t):Ease(27.32f,28,t)));
     }
-    Transform message,twin;
-    bool heardKnocks;
-    void Reunion(float t){
-        if(!twin){
-            BuildWorld("forest");
-            foreach(var figure in robes)figure.gameObject.SetActive(false);
-            twin=Figure(world,Vector3.zero,r.hero);
-            var tint=new MaterialPropertyBlock();
-            tint.SetColor("_Color",new Color(.64f,.8f,.92f));
-            foreach(var skin in twin.GetComponentsInChildren<SkinnedMeshRenderer>())skin.SetPropertyBlock(tint);
+    Transform message,verdict,stampSeal;
+    void Review(float t){
+        if(!verdict){
+            verdict=Node(world,V(0,1,-16));
+            B(verdict,0,0,-.04f,2,1.4f,.04f,Wood);
+            B(verdict,0,0,0,.94f,.652f,.01f,"6dcd6bc");
+            Ink(verdict,"대학원  /  졸업 작품 심사",0,.229f,.009f,.055f,Dark);
+            B(verdict,0,.163f,.008f,.828f,.004f,.002f,Dark);
+            Ink(verdict,"작품명     마지막 태엽",-.16f,.099f,.01f,.036f,Black);
+            Ink(verdict,"제출자     302호 연구실  3인",-.104f,.025f,.01f,.036f,Black);
+            Ink(verdict,"사유        시연 참가자 납치",-.112f,-.054f,.01f,.036f,Black);
+            stampSeal=Node(verdict,V(.225f,-.184f,.018f));
+            stampSeal.localEulerAngles=V(0,0,-9);
+            foreach(int sign in new[]{-1,1}){
+                B(stampSeal,0,sign*.081f,0,.371f,.008f,.003f,Red);
+                B(stampSeal,sign*.182f,0,0,.008f,.162f,.003f,Red);
+            }
+            Ink(stampSeal,"전원 탈락",0,.003f,.005f,.067f,Red);
+            stampSeal.gameObject.SetActive(false);
         }
-        var meet=Ease(.14f,1.97f,t);
-        for(int j=0;j<2;j++){
-            var targetBody=j==0?heroBody:twin;
-            var a=targetBody.GetComponent<Actor>();float side=j==0?-1:1;
-            targetBody.SetPositionAndRotation(V(side*(.57f-.2f*meet),0,3.75f),Quaternion.Euler(0,-side*(81-56*Ease(2.75f,4.6f,t)),0));
-            BasePose(a,t+.31f*j);
-            a.bone[4].localRotation*=Quaternion.Euler(15-16*meet,side*14,side*3);
-            ReachPoint(a,j,V(side*.018f,a.height*.591f,3.864f),Vector3.down+side*Vector3.right,meet);
-            if(a.easy)a.easy.Curl(j,.47f*meet);
-        }
-        Frame(V(1.06f-.85f*meet,1.41f,6.54f-.65f*meet),V(0,1.37f,3.75f),40);
+        if(t>.99f&&!stampSeal.gameObject.activeSelf){Fx("clack");stampSeal.gameObject.SetActive(true);}
+        stampSeal.localScale=Vector3.one*(1+.35f*(1-Ease(.99f,1.12f,t)));
+        Frame(verdict.position+V(.05f,0,1.08f-.1f*Ease(0,4,t)),verdict.position,40);
     }
-    void Recording(float t,bool failure){
+    void Recording(float t){
         if(!recordScene){
             recordScene=true;
             message=Node(world,V(0,0,-12));
             B(message,0,1,-.18f,3.4f,3,.08f,Dark);
             B(message,0,.79f,.43f,3,.08f,1.2f,Wood);
             Dial(Node(message,V(-.35f,1.16f,-.055f)),.59f,false);
-            var tape=Node(message,V(.052f,.936f,.185f),-9);
-            Model(tape,"녹음테이프");
-            B(message,.156f,1.185f,0,.473f,.247f,.019f,Cream);
-            Ink(message,failure?"다음 사연\n숲길 벤치":r.Done(11)?"세 남매의 집\nFM 94.6":"실종자  은재\n목격자 수배",.156f,1.185f,.013f,.052f,Dark);
+            if(Tape)Model(Node(message,V(.052f,.936f,.185f),-9),TapeName);
+            else if(r.Done(11))Model(Node(message,V(.052f,.921f,.235f),-9),"방송 엽서");
+            else {
+                var form=Node(message,V(.052f,.939f,.202f),-9);
+                B(form,0,0,0,.192f,.209f,.012f,"97704b");
+                B(form,0,0,.008f,.177f,.193f,.006f,"6c8bda0");
+                B(form,0,.096f,.016f,.079f,.026f,.018f,Steel);
+                for(int i=0;i<5;i++)B(form,0,.053f-i*.03f,.012f,.142f,.003f,.002f,Dark);
+            }
+            B(message,.156f,1.185f,0,.473f,.247f,.019f,"6ddd4ba");
+            Ink(message,r.Done(11)?"연구실 302호\nFM 94.8":Tape?"졸업 작품\nCCTV 원본":"체험 설문지\n상 · 중 · 하",.156f,1.185f,.013f,.052f,Dark);
             B(message,.406f,.946f,.024f,.136f,.201f,.097f,Black);
             Ink(message,"REC",.406f,.976f,.077f,.032f,White);
-            Fx("clack");
+            Fx("remote");
         }
-        float pan=Ease(0,failure?4.3f:13,t);
+        float pan=Ease(0,13,t);
         Frame(message.position+V(.37f-.32f*pan,1.205f,1.36f-.18f*pan),message.position+V(.026f,1.068f,.107f),38);
         if(tapeLight==null||tapeLight.parent!=message)tapeLight=Ball(message,.406f,.924f,.08f,.03f,.03f,.012f,"6ff4636");
         tapeLight.gameObject.SetActive(t%1<.61f);

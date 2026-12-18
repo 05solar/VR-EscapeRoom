@@ -45,9 +45,11 @@ public static class BuildRoom {
  [MenuItem("Last Spring/Build Windows")]
  public static void Build(){
    EasyImporter.Ensure();
-   var r=BuildPipeline.BuildPlayer(new[]{Path},"Play/LastSpring.exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
+   string folder=Environment.GetCommandLineArgs().Contains("-checkBuild")?"Logs/CheckBuild":"Play";
+   var r=BuildPipeline.BuildPlayer(new[]{Path},folder+"/LastSpring.exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
    if(r.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)throw new Exception("Build failed");
-   System.IO.File.Copy("Assets/Resources/NoteLicense.txt","Play/NoteLicense.txt",true);
-   System.IO.File.Copy("ASSETS.md","Play/CREDITS.md",true);
+   System.IO.File.Copy("Assets/Resources/NoteLicense.txt",folder+"/NoteLicense.txt",true);
+   System.IO.File.Copy("Assets/Resources/GamdasalLicense.txt",folder+"/GamdasalLicense.txt",true);
+   System.IO.File.Copy("ASSETS.md",folder+"/CREDITS.md",true);
  }
 }

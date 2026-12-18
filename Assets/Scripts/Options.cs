@@ -12,9 +12,18 @@ using System;
 public partial class Spring {
     Options cfg,edit;
     int tab;
-    bool binding;
+    bool binding,returnToTitle;
     void OptionsMenu(){edit=JsonUtility.FromJson<Options>(JsonUtility.ToJson(cfg));tab=0;binding=false;Show("settings");}
-    void CloseOptions(){Show(JsonUtility.ToJson(edit)==JsonUtility.ToJson(cfg)?"":"discard");}
+    void CloseOptions()=>ExitSettings(false);
+    void ExitSettings(bool title){
+        returnToTitle=title;
+        if(JsonUtility.ToJson(edit)!=JsonUtility.ToJson(cfg))Show("discard");
+        else FinishSettings();
+    }
+    void FinishSettings(){
+        if(!returnToTitle){Show("");return;}
+        Save();Main();
+    }
     void Defaults(){
         var d=new Options();
         switch(tab){
@@ -28,7 +37,8 @@ public partial class Spring {
     void Settings(){
         if(panel=="discard"){
             Card("지금 닫으면 변경한 설정이 저장되지 않는다.",false);
-            Btn("계속 수정",449,452,310,64,()=>Show("settings"));Btn("저장 안 하고 닫기",786,452,367,64,()=>Show(""));return;
+            Btn("계속 수정",449,452,310,64,()=>Show("settings"));
+            Btn(returnToTitle?"변경을 취소하고 처음 화면으로":"저장 안 하고 닫기",786,452,432,64,FinishSettings);return;
         }
         Box(240,110,1120,680,"000000",.7f);Label("게임 설정",282,112,540,65,31);
         Btn("×",1278,117,54,51,CloseOptions,false,true,31);
@@ -41,7 +51,7 @@ public partial class Spring {
         }
         void Range(string name,int val,Action<int> fn){
             int yy=y;Label(name,545,y,321,54,21);
-            Btn("−",919,y,55,53,()=>fn(Math.Max(0,val-5)));Btn("+",1246,y,53,53,()=>fn(Math.Min(100,val+5)));
+            Btn("－",919,y,55,53,()=>fn(Math.Max(0,val-5)));Btn("+",1246,y,53,53,()=>fn(Math.Min(100,val+5)));
             Box(992,y+38,235,3,Muted,.54f);Box(992,y+38,val*2.35f,3);
             Label(val+"%",994,y-6,235,40,18,Ivory,true);
             if(Hover(991,yy,236,52)&&(Input.GetMouseButton(0)||xrClick))fn(Mathf.Clamp((int)((pointer.x-992)/2.35f),0,100));y+=73;
@@ -58,7 +68,7 @@ public partial class Spring {
                 Row("그래픽 품질",new[]{"낮음","중간","높음"}[edit.quality],()=>edit.quality=(edit.quality+1)%3);
                 Range("밝기",edit.bright,v=>edit.bright=v);break;
             case 1:
-                Range("전체",edit.master,v=>edit.master=v);Range("대사",edit.dialog,v=>edit.dialog=v);
+                Range("전체",edit.master,v=>edit.master=v);Range("방송·악당 음성",edit.dialog,v=>edit.dialog=v);
                 Range("효과",edit.fx,v=>edit.fx=v);Range("배경음",edit.bgm,v=>edit.bgm=v);break;
             case 2:
                 if(vr){
@@ -74,7 +84,7 @@ public partial class Spring {
                 }break;
             case 3:
                 Row("글자 크기",(100+25*edit.text)+"%",()=>edit.text=(edit.text+1)%3);
-                Row("대사 자막",State(edit.caption),()=>edit.caption=!edit.caption);
+                Row("방송·악당 자막",State(edit.caption),()=>edit.caption=!edit.caption);
                 Row("효과음 자막",State(edit.soundText),()=>edit.soundText=!edit.soundText);break;
             case 4:
                 Row("이동",edit.teleport?"순간이동":"연속 이동",()=>edit.teleport=!edit.teleport);
@@ -86,6 +96,7 @@ public partial class Spring {
                 break;
         }
         Btn("기본값",267,731,148,46,Defaults);
+        if(r.phase!="menu")Btn("처음 화면으로",439,731,236,46,()=>ExitSettings(true));
         Btn("취소",963,731,161,46,()=>Show(""));
         Btn("적용",1144,731,171,46,()=>{cfg=edit;PlayerPrefs.SetString("prefs",JsonUtility.ToJson(cfg));PlayerPrefs.Save();Apply(true);Show("");},true);
     }

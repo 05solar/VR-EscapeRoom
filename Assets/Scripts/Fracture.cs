@@ -33,13 +33,24 @@ public partial class Spring {
         }
     }
     void DamageStage(Prop a,bool smashed,bool init){
-        float damage=(float)r.Wound(a.id)/a.hp;
+        float damage=(float)r.Wound(a.id)/r.Durability(a.id,a.hp);
         if(damage<=0&&!smashed)return;
         if(smashed){
+            SpillFood(a);
+            // Leave readable scraps beside the loose item, even on a restored save.
+            foreach(var memo in a.GetComponentsInChildren<Prop>()){
+                if(!memo.id.StartsWith("memo"))continue;
+                var page=memo.transform;
+                float side=Mathf.Sign(page.localPosition.x);
+                var pos=a.home+a.transform.forward*.99f+a.transform.right*side*.39f;
+                pos.y=(a.home.y>=3.1f?3.1f:a.home.y<0?-2.8f:0)+.045f;
+                page.SetParent(world,true);
+                page.SetPositionAndRotation(pos,a.transform.rotation*Quaternion.Euler(-90,0,side*12));
+            }
             int serialNo=0;
             foreach(var mf in a.GetComponentsInChildren<MeshFilter>()){
                 var render=mf.GetComponent<MeshRenderer>();
-                if(!render||!render.enabled||render.sharedMaterial==shade||!mf.sharedMesh)continue;
+                if(!render||!render.enabled||render.sharedMaterial==shade||render.sharedMaterial==noteEdge||!mf.sharedMesh)continue;
                 if(serialNo>85||render.bounds.size.magnitude<.054f)continue;
                 var src=mf.sharedMesh;var span=render.bounds.size;
                 if(span.magnitude<.49f||!src.isReadable||serialNo>54){
@@ -62,13 +73,16 @@ public partial class Spring {
                     for(int l=0;l<set.Count;l++){
                         int old=set[l];
                         if(!map.TryGetValue(old,out int id)){
-                            map[old]=id=v.Count;v.Add(vertices[old]);n.Add(normals[old]);tex.Add(uv[old]);
+                            map[old]=id=v.Count;v.Add(vertices[old]);if(normals.Length>old)n.Add(normals[old]);
+                            tex.Add(uv.Length>old?uv[old]:Vector2.zero);
                             if(tangents.Length>old)tan.Add(tangents[old]);
                         }
                         set[l]=id;
                     }
                     if(v.Count>65535)m.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
-                    m.SetVertices(v);m.SetNormals(n);m.SetUVs(0,tex);m.SetTangents(tan);m.SetTriangles(set,0);
+                    m.SetVertices(v);m.SetUVs(0,tex);m.SetTriangles(set,0);
+                    if(n.Count==v.Count)m.SetNormals(n);else m.RecalculateNormals();
+                    if(tan.Count==v.Count)m.SetTangents(tan);
                     splits.Add(m);Fragment(mf,m,m.bounds.center,serialNo++,init);
                 }
             }

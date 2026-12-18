@@ -1,4 +1,4 @@
-# 외부 3D 모델 및 재질
+# 외부 모델, 재질 및 오디오
 
 2026년 12월에 내려받은 파일입니다. 아래 표에 있는 Mint, Poly Haven 자료에는 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 조건이 적용됩니다. 원본 메시의 좌표계와 UV 방향을 Unity용으로 변환했고 게임 안에서 크기, 배치 및 조명과 색감을 조정했습니다. 일부는 비교용 후보입니다.
 
@@ -18,6 +18,7 @@
 [plastic_crate_02](https://polyhaven.com/a/plastic_crate_02) | Fabi_G | CC0 1.0
 [barrel_03](https://polyhaven.com/a/barrel_03) | Serhii Khromov | CC0 1.0
 [small_oil_can_01](https://polyhaven.com/a/small_oil_can_01) | Raven van de Werken | CC0 1.0
+[woman-in-business-suit](https://mint.gg/free-3d-models/woman-in-business-suit) | Mint | CC0 1.0
 [countertop-microwave-oven](https://mint.gg/free-3d-models/countertop-microwave-oven) | Mint | CC0 1.0
 [drip-coffee-maker](https://mint.gg/free-3d-models/drip-coffee-maker) | Mint | CC0 1.0
 [electric-kettle](https://mint.gg/free-3d-models/electric-kettle) | Mint | CC0 1.0
@@ -142,7 +143,82 @@ Mint의 Schoolgirl in Uniform, Female Bodybuilder Character, Man in Varsity Jack
 
 숲의 세 인물과 TV에 혼자 등장하는 진행자는 같은 전신 리그를 사용합니다. 원본 모델에서 머리 부분을 제외하고 얼굴 전체를 가리는 가면과 후드, 어깨 망토와 긴 로브를 제작했습니다. 의상에는 Mint의 Black Hooded Cloak 원단 텍스처를 사용했습니다.
 
-손글씨에는 NHN Corporation의 [나눔손글씨 펜](https://github.com/google/fonts/tree/main/ofl/nanumpenscript)을 사용했습니다. SIL Open Font License 1.1 전문은 배포 폴더의 NoteLicense.txt에 있습니다.
+쪽지의 종이 질감은 [Old Paper texture.jpg](https://commons.wikimedia.org/wiki/File:Old_Paper_texture.jpg)를 사용했습니다. Arka09185가 올린 Leonardo AI 이미지이며 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)으로 공개되었습니다.
+
+게임 화면과 3D 표기에 [감다살체](https://cdn.jsdelivr.net/gh/Project-Noonnu/2611101345@font-412/font-412/감다살체.woff2)를 사용했습니다. NAVER의 나눔고딕을 Gamdasal이 수정한 글꼴이며 WOFF2를 TTF로 변환했습니다. 저작권 고지와 SIL Open Font License 1.1 전문은 GamdasalLicense.txt에 있습니다.
+
+기존 리소스에 포함된 NHN Corporation의 [나눔손글씨 펜](https://github.com/google/fonts/tree/main/ofl/nanumpenscript)의 SIL Open Font License 1.1 전문은 배포 폴더의 NoteLicense.txt에 있습니다.
+
+## TV 음성과 효과음
+
+뉴스 원고 세 문장은 [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)의 한국어 음성 F5로 읽었습니다. 납치 직후 TV와 시간 초과 시 선착장의 악당 대사는 같은 모델의 M5로 합성하고 낮은 음을 짧은 시차로 겹쳐 변조했습니다. 두 장면의 음성은 음높이를 유지하며 1.5배속으로 변환했습니다. 지하 CCTV의 세 인물과 구내 방송의 항의 다섯 마디에는 M3, F2, M5를 썼습니다. 파괴왕 엔딩의 주인공은 여고생 F3, 야구선수 M2, 대학생 M1, 대학원생 M4로 녹음했습니다. 음성 모델은 게임에 포함하지 않습니다.
+
+파괴왕 엔딩에는 qubodup의 [Massive Explosion](https://freesound.org/people/qubodup/sounds/741175/)과 vmgraw의 [GROANING.wav](https://freesound.org/people/vmgraw/sounds/257706/)를 사용했습니다. 두 녹음 모두 CC0이며 재생 구간과 레벨을 조정했습니다.
+
+아래 효과음 원본은 모두 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)으로 공개되었습니다. Freesound와 Versilian Community Sample Library에서 가져온 녹음에서 필요한 구간을 자르고 음량과 저역, 시작과 끝을 다듬었습니다. 물소리와 환경음의 반복 구간은 서로 겹쳐 이었습니다. 게임용 파일은 32 kHz 모노 WAV입니다.
+
+동작 | 파일 | 원본 | 제작자
+---|---|---|---
+버튼 선택 | ui.wav | [Button click](https://freesound.org/people/Kolombooo/sounds/629020/) | Kolombooo
+TV 리모컨 | remote.wav | [light_switch10](https://freesound.org/people/funkysandwich/sounds/870289/) | funkysandwich
+시계 초침 | tick.wav | [clock-tick-01.flac](https://freesound.org/people/pbimal/sounds/534094/) | pbimal
+시간 경고와 운반기 알림 | bell.wav | [Old Church Bell.wav](https://freesound.org/people/dsp9000/sounds/76405/) | dsp9000
+나무 문 열기 | door.wav | [13-WoodDoorOpening.wav](https://freesound.org/people/cazadordoblekatana/sounds/429146/) | cazadordoblekatana
+나무 문 닫기 | shut.wav | [Door closed_1](https://freesound.org/people/Weak_Hero/sounds/652346/) | Weak_Hero
+찬장 열기 | cabinet.wav | [Door (cabinet) opening and closing](https://freesound.org/people/giddster/sounds/386445/) | giddster
+찬장 닫기 | cabinetClose.wav | [cabinet_door_close 02.wav](https://freesound.org/people/ShadowSilhouette/sounds/489722/) | ShadowSilhouette
+냉장고 열기 | fridge.wav | [Sound 14_ Opening Closing Fridge](https://freesound.org/people/jas88/sounds/754356/) | jas88
+냉장고 닫기 | fridgeClose.wav | [Sound 14_ Opening Closing Fridge](https://freesound.org/people/jas88/sounds/754356/) | jas88
+서랍 열기 | drawer.wav | [22-OpeningDrawer.wav](https://freesound.org/people/cazadordoblekatana/sounds/429143/) | cazadordoblekatana
+서랍 닫기 | drawerClose.wav | [drawers open close.ogg](https://freesound.org/people/ScaniX/sounds/276440/) | ScaniX
+운반문 | cargo.wav | [Metal Door Opening & Closing Horror Sound (2).wav](https://freesound.org/people/iammokhtari/sounds/529720/) | iammokhtari
+수전 손잡이 | valve.wav | [tap__turn_on__run__turn_off.wav](https://freesound.org/people/swiftoid/sounds/117303/) | swiftoid
+변기 뚜껑 열기 | lid.wav | [Toilet lid-20.wav](https://freesound.org/people/COSP_LCS13/sounds/186240/) | COSP_LCS13
+변기 뚜껑 닫기 | lidClose.wav | [Toilet Lid Close.wav](https://freesound.org/people/jimbo555/sounds/630491/) | jimbo555
+물 내리기 | flush.wav | [Toilet flushing](https://freesound.org/people/Cooooolguy69/sounds/770559/) | Cooooolguy69
+샤워기 | shower.wav | [Shower - water flowing 1](https://freesound.org/people/marissaeschappy/sounds/881463/) | marissaeschappy
+세면대 수도 | tap.wav | [Sink Faucet Water Run 1](https://freesound.org/people/Filmscore/sounds/830188/) | Filmscore
+자물쇠 걸쇠 | clack.wav | [Opening a steel padlock shackle (Take C)](https://freesound.org/people/ani_music/sounds/632489/) | ani_music
+자물쇠 열림 | snap.wav | [Small Padlock Opening](https://freesound.org/people/Rudmer_Rotteveel/sounds/536414/) | Rudmer_Rotteveel
+다이얼 한 칸 | dial.wav | [dial turn.wav](https://freesound.org/people/freemaster2/sounds/120844/) | freemaster2
+잠긴 자물쇠 | reject.wav | [jp_tinypadlock01.flac](https://freesound.org/people/JPolito/sounds/391704/) | JPolito
+열쇠 | key.wav | [Keys Jingling](https://freesound.org/people/vmgraw/sounds/235614/) | vmgraw
+회전륜 장착 | gear.wav | [Sound Design Elements-Robot mechanism-002](https://freesound.org/people/AudioPapkin/sounds/813061/) | AudioPapkin
+운반기 모터 | lift.wav | [Elevator Stalling 2.wav](https://freesound.org/people/maxmaxmaxmaxmaxmaxmax/sounds/439435/) | maxmaxmaxmaxmaxmaxmax
+초 점화 | match.wav | [Match strike 03](https://freesound.org/people/scalywhale/sounds/423811/) | scalywhale
+저울에 접시 놓기 | bowl.wav | [Ceramic Plate Set Down.wav](https://freesound.org/people/bbrocer/sounds/382643/) | bbrocer
+금속 부품과 추 | weight.wav | [hit - metallic 01.wav](https://freesound.org/people/Anthousai/sounds/406562/) | Anthousai
+나무 바닥 발소리 | step.wav, stepAlt.wav, stepB.wav, stepC.wav | [wood_10a_startassneakers_walk.wav](https://freesound.org/people/sturmankin/sounds/273374/) | sturmankin
+타일 발소리 | tile.wav, tileAlt.wav, tileB.wav, tileC.wav | [ceramic_14a_lightshoes_walk.wav](https://freesound.org/people/sturmankin/sounds/272150/) | sturmankin
+도로 발소리 | road.wav, roadAlt.wav, roadB.wav, roadC.wav | [paving_11a_sneakers_walk.wav](https://freesound.org/people/sturmankin/sounds/273077/) | sturmankin
+카펫 발소리 | carpet.wav, carpetAlt.wav, carpetB.wav, carpetC.wav | [Footsteps on a carpet.wav](https://freesound.org/people/jop9798/sounds/142008/) | jop9798
+쪽지와 문서 | paper.wav | [rustling paper.wav](https://freesound.org/people/keweldog/sounds/181774/) | keweldog
+가방 열기 | bag.wav | [Opening & closing zipper on a bag (alternation version)](https://freesound.org/people/randbsoundbites/sounds/829758/) | randbsoundbites
+가방 닫기 | bagClose.wav | [Opening & closing zipper on a bag (alternation version)](https://freesound.org/people/randbsoundbites/sounds/829758/) | randbsoundbites
+소품 줍기 | pickup.wav | [Picking Up A Small Item](https://freesound.org/people/qubodup/sounds/822565/) | qubodup
+방망이 휘두르기 | wind.wav | [bat swoosh](https://freesound.org/people/MrGungus/sounds/766542/) | MrGungus
+주먹 휘두르기 | swing.wav | [Weapon Swings - Variations](https://freesound.org/people/SecureSubset/sounds/784302/) | SecureSubset
+나무 타격 | wood.wav | [snd_ImpactSmallWood01.wav](https://freesound.org/people/dorian.mastin/sounds/381617/) | dorian.mastin
+나무 갈라짐 | crack.wav | [wood breaking.aiff](https://freesound.org/people/SoundCollectah/sounds/109359/) | SoundCollectah
+목재 파손 | break.wav | [snapped wood](https://freesound.org/people/markdalderup/sounds/624150/) | markdalderup
+유리 파손 | glass.wav | [Glass Smash.wav](https://freesound.org/people/chewiesmissus/sounds/244238/) | chewiesmissus
+유리 접촉 | glassTap.wav | [Glass on wood table - manipulation - handle - clink.wav](https://freesound.org/people/ValentinPetiteau/sounds/610391/) | ValentinPetiteau
+금속 충격 | metal.wav | [Metal Clank (Light and Wobbling)](https://freesound.org/people/Mish7913/sounds/741355/) | Mish7913
+주먹 타격 | punch.wav | [Punch 2 - Heavy.ogg](https://freesound.org/people/steveuk87/sounds/490769/) | steveuk87
+습격 타격 | strike.wav | [Punching-005.wav](https://freesound.org/people/kretopi/sounds/406464/) | kretopi
+몸이 바닥에 떨어짐 | fall.wav | [Body fall.wav](https://freesound.org/people/DylanTheFish/sounds/417994/) | DylanTheFish
+옷감과 쿠션 | soft.wav | [clothing movement](https://freesound.org/people/Kodack/sounds/256310/) | Kodack
+지친 숨소리 | breath.wav | [Tired Breathing.flac](https://freesound.org/people/TheCurlyOne/sounds/434543/) | TheCurlyOne
+음료 삼키기 | gulp.wav | [Drink_Gulp.mp3](https://freesound.org/people/Defaultv/sounds/534336/) | Defaultv
+음식 한입 | bite.wav | [Crunch](https://freesound.org/people/qubodup/sounds/816237/) | qubodup
+가스 분출 | mist.wav | [Gas Leak](https://freesound.org/people/danpc5/sounds/751287/) | danpc5
+호수 물보라 | lake.wav | [Big Water Splash](https://freesound.org/people/qubodup/sounds/442773/) | qubodup
+문 두드리기 | knock.wav | [Knocking on Wood Door (1)](https://freesound.org/people/Flem0527/sounds/629987/) | Flem0527
+실내 공기 | air.wav | [House Room Tone](https://freesound.org/people/aleclubin/sounds/641306/) | aleclubin
+도시의 밤 | street.wav | [Night city reverb](https://freesound.org/people/addiesindie13/sounds/393756/) | addiesindie13
+숲과 호수의 바람 | forest.wav | [5. Wind in trees](https://freesound.org/people/mathiaslyhne1/sounds/760990/) | mathiaslyhne1
+소리 퍼즐 박수 | clap.wav | [SoloClap_vl2.wav](https://github.com/sgossner/VCSL/blob/master/Idiophones/Struck%20Idiophones/Claps/SoloClap_vl2.wav) | Versilian Studios
+소리 퍼즐 커튼 | curtain.wav | [130315 Shower curtain, water on off, faucet, old house, London ON](https://freesound.org/people/TRP/sounds/715637/) | TRP
 
 ## 설정 아이콘
 

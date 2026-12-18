@@ -13,6 +13,10 @@ public partial class Spring {
     }
     void FinishMaterial(Material m,string s){
         switch(s){
+            case Asphalt:Surface(m,"concrete_floor_02",new Color(.43f,.51f,.58f),3.4f);m.SetFloat("_Kind",14);break;
+            case Brick:m.SetFloat("_Kind",15);break;
+            case Shutter:m.SetFloat("_Kind",16);break;
+            case Bottles:m.SetFloat("_Kind",17);break;
             case "536747":Surface(m,"forest_floor",new Color(.71f,.84f,.86f),3.75f);break;
             case "a98b66":Surface(m,"leaf_scattered_gravel",new Color(.97f,1.07f,1.17f),2.91f);break;
             case "3829080":Surface(m,"worn_plaster_wall",new Color(.77f,.894f,.928f),2.95f);break;

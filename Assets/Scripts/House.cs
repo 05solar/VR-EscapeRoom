@@ -68,6 +68,12 @@ public partial class Spring {
     void Wall(float x,float z,float len,bool side=false,float y=0,string c="3829080",float h=2.86f){
         if(y<0)h=2.67f;
         var t=Node(world,V(x,y,z),side?90:0);
+        if(world.name=="home"){
+            B(t,0,h/2,0,len,h,.11f,c=="3829080"?"ede6da":c,true);
+            B(t,0,.05f,0,len,.1f,.132f,"e3e1d8");
+            B(t,0,h-.065f,0,len,.13f,.14f,"f3eee7");
+            return;
+        }
         B(t,0,h/2,0,len,h,.11f,c,true);
         B(t,0,.075f,0,len,.15f,.155f,Dark);
         B(t,0,h-.08f,0,len,.13f,.16f,Wood);
@@ -86,7 +92,7 @@ public partial class Spring {
         var a=Node(world,V(x,y,z),rot);
         foreach(int k in new[]{-1,1})B(a,k*(w/2+.036f),1.09f,0,.072f,2.18f,.19f,Dark);
         B(a,0,2.2f,0,w+.2f,.11f,.2f,Wood);
-        B(a,0,y<0?2.46f:2.55f,0,w,y<0?.46f:.63f,.11f,"3829080",true);
+        B(a,0,y<0?2.46f:2.55f,0,w,y<0?.46f:.63f,.11f,world.name=="home"?"ede6da":"3829080",true);
         if(id=="")return;
         var b=PropAt(id,name,x,y,z,rot,fixedDoor?0:95,fixedDoor?Steel:Wood);
         var t=b.door=Node(b.transform,Vector3.zero);
@@ -129,10 +135,17 @@ public partial class Spring {
     void Window(float x,float y,float z,float rot,float w=1.55f){
         var t=Node(world,V(x,y,z),rot);
         B(t,0,0,0,w,1.26f,.1f,Dark);
-        B(t,0,0,.056f,w-.08f,1.18f,.02f,"954768b");
-        for(int i=-2;i<=2;i++)B(t,i*w*.16f,0,.08f,.028f,1.2f,.04f,Green);
-        B(t,0,0,.08f,w,.05f,.04f,Wood);B(t,0,-.63f,.05f,w+.16f,.07f,.23f,Wood);
-        for(int i=0;i<4;i++)B(t,0,.55f-i*.09f,.084f,w,.055f,.1f,Oak);
+        B(t,0,0,.055f,w,1.26f,.03f,"0e1010");
+        for(int i=0;i<7;i++){
+            var plank=Node(t,V(0,.562f-i*.187f,.096f+.009f*(i%2)));
+            plank.localEulerAngles=V(0,0,Mathf.Sin(13*i+x)*1.35f);
+            B(plank,0,0,0,w+.129f+.037f*Mathf.Sin(i*8),.196f,.047f,i%3==0?Dark:i%3==1?Oak:Wood);
+            foreach(int side in new[]{-1,1}){
+                Disk(plank,side*(w*.5f-.028f),side*.046f,.025f,.022f,.008f,Steel);
+                Disk(plank,side*(w*.5f-.045f),-side*.04f,.025f,.019f,.008f,Steel);
+            }
+        }
+        B(t,0,0,.155f,w*1.21f,.128f,.046f,Wood).localEulerAngles=V(0,0,32);
     }
     void Rug(float x,float z,float w,float d,float y=0){
         for(int i=0;i<5;i++)B(world,x,y+.006f+.001f*i,z,w-.061f*i,.01f,d-.061f*i,i%2==0?"5834335":"5c0976a");

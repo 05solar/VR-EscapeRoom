@@ -81,6 +81,7 @@ public partial class Spring {
         for(int i=0;i<3;i++)Socket("lift",Run.Rewards[5+i],V(.81f,1.53f-i*.52f,.459f),1.43f);
         Socket("p2","배터리",V(-.159f,.117f,.236f),.73f);
         Socket("p2","태엽축",V(.152f,.117f,.236f),.73f);
+        Socket("p2","황동 분침",V(0,.43f,.303f),1.184f);
         Socket("p3","새 부리 열쇠",V(.327f,.473f,.387f),.915f);
         Socket("heat","초",V(0,.284f,0),1);
     }
@@ -114,8 +115,9 @@ public partial class Spring {
         Art(t,"desk_lamp_arm_01",V(-.647f,.859f,-.017f),V(.206f,.79f,.536f),115);
         Art(t,"metal_toolbox",V(.639f,.859f,-.112f),V(.426f,.314f,.305f),-12);
         Art(t,"small_oil_can_01",V(.669f,.859f,.198f),V(.219f,.212f,.088f),28);
+        int fixtureNo=0;
         void Fixture(string key,float x,float z,float w,float h,float d,float angle=0){
-            var obj=Node(world,V(x,y,z),angle);
+            var obj=PropAt("workshop"+fixtureNo++,"",x,y,z,angle,h<.6f?58:94,Steel).transform;
             Art(obj,key,Vector3.zero,V(w,h,d));Volume(obj,V(0,h/2,0),V(w,h,d));Shade(obj,w,d);
         }
         Fixture("metal_stool_02",7.65f,8.48f,.42f,.49f,.42f,18);
@@ -129,7 +131,7 @@ public partial class Spring {
         Art(bench.transform,"small_oil_can_01",V(-.229f,.87f,.068f),V(.26f,.24f,.1f),4);
         Art(bench.transform,"plastic_crate_02",V(-.471f,.87f,-.047f),V(.382f,.224f,.367f),90);
         foreach(bool east in new[]{false,true}){
-            var rack=Node(world,east?V(11.858f,y,7.387f):V(6.426f,y,10.942f),east?0:90);
+            var rack=PropAt(east?"eastRack":"westRack","",east?11.858f:6.426f,y,east?7.387f:10.942f,east?0:90,122,Steel).transform;
             Art(rack,"steel_frame_shelves_01",Vector3.zero,V(1.185f,2.12f,.524f));
             Volume(rack,V(0,1.06f,0),V(1.185f,2.12f,.524f));Shade(rack,1.2f,.52f);
             int index=0;

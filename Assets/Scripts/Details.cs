@@ -2,20 +2,21 @@ using UnityEngine;
 using System.Linq;
 public partial class Spring {
     void Living(){
+        HandmadeDresser();
         Bed(7.47f,2.5f,-90,true);Rug(4.76f,2.48f,2.54f,2.86f);
         Furn("coffee",5.06f,2.43f,1.69f,.51f,.78f,90,0,"table",Oak);
         Item("초",5.22f,.645f,2.62f,"coffee",.49f);Item("야구방망이",7.04f,.45f,4.03f);
         Furn("tvBase",.42f,2.38f,1.88f,.64f,.65f,90);
-        var tv=PropAt("tv","",.42f,.64f,2.38f,90);
+        var tv=PropAt("tv","",.42f,.64f,2.38f,90,68,Glass);
         Attach(tv,"tvBase",.62f);var t=tv.transform;
         screen=Art(t,"vintage-crt-television",Vector3.zero,V(1.49f,1.15f,.66f));
         Volume(t,V(0,.57f,0),V(1.49f,1.14f,.66f));
         Television(t);
         clockBase=Node(world,V(.155f,1.65f,3.68f),90);
         Dial(clockBase,.57f,true);B(clockBase,0,-.389f,0,.6f,.192f,.135f,Black);
-        timeText=Ink(clockBase,"30:00",0,-.384f,.072f,.159f);
+        timeText=Ink(clockBase,Run.Clock(r.left),0,-.384f,.072f,.159f);
         Furn("console",3.45f,.4f,1.72f,.92f,.53f,0,0,"table");
-        var alarm=PropAt("p2",Run.Names[2],3.45f,.92f,.41f,0,0,Steel,2);
+        var alarm=PropAt("p2",Run.Names[2],3.45f,.92f,.41f,0,Run.Hp[2],Steel,2);
         Attach(alarm,"console",.88f);t=alarm.transform;
         B(t,0,.28f,0,.69f,.54f,.35f,Wood,true);Disk(t,0,.53f,0,.67f,.349f,Wood);
         Dial(Node(t,V(0,.43f,.18f)),.459f,false);
@@ -35,7 +36,7 @@ public partial class Spring {
         Transform m=Node(t,Vector3.zero),s=Node(t,Vector3.zero);
         B(m,0,w*.119f,.09f,.018f,w*.3f,.008f,Black);
         B(s,0,w*.14f,.101f,.008f,w*.43f,.006f,Red);Disk(t,0,0,.11f,.035f,.017f,Gold);
-        if(timer){minute=m;second=s;}else {m.localEulerAngles=V(0,0,-30);s.localEulerAngles=V(0,0,100);}
+        if(timer){minute=m;second=s;SetClockHands();}else {m.localEulerAngles=V(0,0,-30);s.localEulerAngles=V(0,0,100);}
     }
     void Chest(int p,float x,float z,float rot,float floor=0){
         var a=PropAt("p"+p,Run.Names[p],x,floor,z,rot,Run.Hp[p],p==3||p==11?Steel:Wood,p);
@@ -75,7 +76,27 @@ public partial class Spring {
     void Bat(Transform t){
         Art(t,"athlete11",Vector3.zero,V(.069f,.069f,.89f)).localEulerAngles=V(-90,0,0);
     }
+    // Separate drops from the parent before it disappears. The same saved
+    // coordinates survive a reload, a second pickup, or a broken support.
+    void Salvage(){
+        void Loose(string origin,string item,float side,float forward){
+            if(!r.Has("broken"+origin)||r.used.Contains(item)||r.bag.Contains(item)||r.drops.Exists(d=>d.item==item))return;
+            var owner=props[origin];
+            var spot=owner.home+owner.transform.forward*forward+owner.transform.right*side;
+            spot.y=(owner.home.y>3?3.1f:owner.home.y<0?-2.8f:0)+.16f;
+            r.drops.Add(new Run.Drop{item=item,p=spot});
+        }
+        Loose("bedBooks",shelfPrize[0],0,.65f);
+        Loose("atticBooks",shelfPrize[1],0,.65f);
+        Loose("heat","태엽축",0,.82f);
+        Loose("p2",Run.Rewards[2],0,.7f);
+        Loose("p3",Run.Rewards[3],-.29f,.69f);
+        Loose("p3",Run.Rewards[8],.29f,.69f);
+        Loose("p10",Run.Rewards[10],0,.81f);
+        Loose("p11",Run.Rewards[11],0,.71f);
+    }
     void Sync(bool init=false){
+        if(props.ContainsKey("p1"))Salvage();
         for(int i=1;i<=10;i++){
             if(!r.Done(i)||props.ContainsKey("i"+Run.Rewards[i]))continue;
             if(!props.TryGetValue(i==8?"p3":"p"+i,out var box))continue;

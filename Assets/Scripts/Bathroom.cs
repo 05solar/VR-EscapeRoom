@@ -7,7 +7,7 @@ public partial class Spring {
     Prop toilet,shower,tap;
     float flushAge,lidOpen,showerFlow,tapFlow;
     bool raised,running,tapOn;
-    AudioSource waterLoop;
+    AudioSource showerLoop,tapLoop;
     Material drops;
     readonly Dictionary<string,Mesh> forms=new Dictionary<string,Mesh>();
 
@@ -28,7 +28,7 @@ public partial class Spring {
     }
     void Bathroom(bool home,Transform sink){
         raised=running=tapOn=false;lidOpen=showerFlow=tapFlow=0;flushAge=4;
-        toilet=home?PropAt("seat","변기 뚜껑 열기",1.44f,0,-2.01f,90):PropAt("seat","변기 뚜껑 열기",3.02f,0,8.62f,-90);
+        toilet=home?PropAt("seat","변기 뚜껑 열기",1.44f,0,-2.01f,90):PropAt("seat","변기 뚜껑 열기",3.02f,0,8.62f,-90,76);
         var t=toilet.transform;
         var model=Art(t,"white-porcelain-toilet",Vector3.zero,V(.49f,.8f,.695f));
         var filter=model.GetComponent<MeshFilter>();
@@ -73,7 +73,7 @@ public partial class Spring {
         Rod(tap.transform,.144f,1.085f,-.051f,.04f,.037f,Steel);
         tapLever=B(tap.transform,0,1.142f,-.17f,.027f,.016f,.108f,Steel);
         tapStream=Rod(tap.transform,.144f,.926f,-.051f,.014f,.284f,"91c3cc");
-        shower=home?PropAt("spray","샤워기 틀기",2.903f,0,-2.30f,-90):PropAt("spray","샤워기 틀기",3.39f,0,10.87f,-90);
+        shower=home?PropAt("spray","샤워기 틀기",2.903f,0,-2.30f,-90):PropAt("spray","샤워기 틀기",3.39f,0,10.87f,-90,57,Steel);
         t=shower.transform;
         Volume(t,V(0,1.53f,.082f),V(.43f,1.37f,.174f));
         Rod(t,0,1.59f,.054f,.028f,1.09f,Steel);
@@ -108,25 +108,37 @@ public partial class Spring {
         }
         fallingWater.gameObject.AddComponent<MeshFilter>().sharedMesh=sprayMesh;
         fallingWater.gameObject.AddComponent<MeshRenderer>().sharedMaterial=drops;
-        waterLoop=t.gameObject.AddComponent<AudioSource>();waterLoop.spatialBlend=.86f;waterLoop.minDistance=1.2f;
-        waterLoop.clip=sounds["air"];waterLoop.loop=true;waterLoop.pitch=2.1f;
+        showerLoop=WaterSound(shower.transform,"shower");
+        tapLoop=WaterSound(tap.transform,"tap");
         UpdateBath(0);
     }
     bool IsBath(string id)=>id=="seat"||id=="flush"||id=="spray"||id=="tap";
     void UseBath(string id){
         if(id=="seat"||id=="spray"||id=="tap"){
             bathFixture=id;
-            if(atSink)tapOn=true;
-            else if(washing)running=true;
-            else if(!raised){raised=true;Fx("soft");}
+            if(atSink){if(!tapOn)Fx("valve");tapOn=true;}
+            else if(washing){if(!running)Fx("valve");running=true;}
+            else if(!raised){raised=true;Fx("lid");}
             bathPromptFrame=Time.frameCount;
             Show("bath");
         }
         if(id=="flush"&&flushAge>2.25f){flushAge=0;Fx("flush",toilet.transform.position);}
-        if((running||tapOn)&&!waterLoop.isPlaying)waterLoop.Play();
+    }
+    AudioSource WaterSound(Transform fixture,string id){
+        var src=fixture.gameObject.AddComponent<AudioSource>();
+        src.playOnAwake=false;src.spatialBlend=.86f;src.minDistance=1.2f;
+        src.clip=sounds[id];src.loop=true;
+        return src;
+    }
+    void SetWater(AudioSource src,float flow){
+        src.volume=cfg.fx*.0032f*flow;
+        if(flow>0&&!src.isPlaying)src.Play();
+        else if(flow<=0&&src.isPlaying)src.Stop();
     }
     void UpdateBath(float dt){
-        if(!toilet||!toilet.gameObject.activeInHierarchy)return;
+        if(!toilet)return;
+        if(!shower.gameObject.activeInHierarchy)running=false;
+        if(!tap.gameObject.activeInHierarchy)tapOn=false;
         flushAge+=dt;lidOpen=Mathf.MoveTowards(lidOpen,raised?1:0,dt*1.65f);
         lid.localEulerAngles=V(-89*Ease(0,1,lidOpen),0,0);
         toilet.label=raised?"변기 사용하기":"변기 뚜껑 열기";
@@ -140,7 +152,6 @@ public partial class Spring {
         tapLever.localEulerAngles=V(28*tapFlow,0,0);
         tapStream.gameObject.SetActive(tapFlow>.1f);fallingWater.gameObject.SetActive(showerFlow>.02f);
         fallingWater.localScale=V(1,showerFlow,1);
-        waterLoop.volume=cfg.fx*(showerFlow*.003f+tapFlow*.0014f);
-        if(waterLoop.isPlaying&&tapFlow+showerFlow==0)waterLoop.Stop();
+        SetWater(showerLoop,showerFlow);SetWater(tapLoop,tapFlow);
     }
 }

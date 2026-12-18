@@ -3,12 +3,12 @@ public partial class Spring {
     void BuildWorld(string area){
         if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);studio=null;}
         world=Node(null,Vector3.zero);world.name=area;dirtyShadows=true;ClearDamage();props.Clear();leaves.Clear();serial=0;target=null;
-        Shader.SetGlobalFloat("_Scene",area=="home"?1:(area=="forest"||area=="lake")?2:area=="menu"?3:0);
+        Shader.SetGlobalFloat("_Scene",area=="home"?1:area=="forest"&&r.phase=="forest"?4:(area=="forest"||area=="lake")?2:area=="menu"?3:0);
         if(area=="home")Home();
         else if(area=="forest")Forest();
         else if(area=="lake")Lake();
         else House();
-        Sync(true);Physics.SyncTransforms();
+        SetAmbience(area);Sync(true);Physics.SyncTransforms();
     }
     void Partition(float z,float length,float start,params float[] gaps){
         for(int i=0;i<gaps.Length;i+=2){
@@ -18,27 +18,19 @@ public partial class Spring {
         if(length>start)Wall((start+length)/2,z,length-start);
     }
     void Home(){
-        const string pale="3e8dcc1";
+        const string pale="ede6da";
         Floor(1.8f,2,3.6f,4,0,"2d0a77a");Floor(3,-.65f,6,1.3f,0,"2d0a77a");
-        Floor(2,-2.55f,2,2.5f,0,"4bac6bf");
+        Floor(2,-2.55f,2,2.5f,0,"4bfcac8");
         Wall(0,1.35f,5.3f,true,0,pale);Wall(3.6f,2,4,true,0,pale);Wall(1.8f,4,3.6f,false,0,pale);
         Partition(0,6,0,2,1.2f);Partition(-1.3f,6,0,2,1.2f);
         Door("","",2,0,1.2f);Door("","",2,-1.3f,1.2f);
-        Wall(1,-2.55f,2.5f,true,0,"4ede6dd");Wall(3,-2.55f,2.5f,true,0,"4ede6dd");Wall(2,-3.8f,2,false,0,"4ede6dd");
+        Wall(1,-2.55f,2.5f,true,0,"4e4ecea");Wall(3,-2.55f,2.5f,true,0,"4e4ecea");Wall(2,-3.8f,2,false,0,"4e4ecea");
         Door("leave","현관",6,-.65f,1.3f,-90,0,true);
-        B(world,7.1f,-.065f,-.65f,2.3f,.13f,3,"4bac6bf");
-        B(world,14,-.41f,0,13,.52f,32,"536747");
-        for(int i=0;i<5;i++){
-            Art(world,"birch-tree-cluster",V(11+i*.89f,-1.35f,i*3-6),V(0,8+i%2,0),55*i);
-            Art(world,"tall-green-pine-tree",V(15,-.32f,6-i*3),V(0,10-i%3,0),37*i);
-            Art(world,"sword-fern-plant",V(9,-.47f,i*.79f-2),V(0,.62f,0),i*40);
-        }
-        for(int j=0;j<16;j++)B(world,8,.46f,j*.186f-2,.045f,.94f,.045f,Steel);
-        B(world,8,.958f,-.56f,.073f,.07f,3.1f,Wood);
-        
-        Art(world,"sword-fern-plant",V(7.53f,0,-1.61f),V(0,.83f,0));
+        Alley(Node(world,V(6,0,-.65f),90),true);
         Bed(.93f,2.87f,180);Window(3.53f,1.71f,2.25f,-90);Light(1.9f,1.4f);
-        Furn(null,3.2f,2.56f,1.52f,.78f,.58f,-90,0,"table",Oak);Furn(null,2.94f,2.61f,.48f,.44f,.43f,90,0,"chair",Wood,55);
+        Furn(null,3.2f,2.56f,1.52f,.78f,.58f,-90,0,"table",Oak);
+        Furn(null,3.12f,3.62f,.48f,.44f,.43f,180,0,"chair",Wood,55);
+        BedroomTV();
         Furn("entry",4.65f,-.22f,1,.77f,.31f,180);Rug(2,-2.67f,1.22f,.68f);
         Sink(2,-3.43f,0,true);
         B(world,2.9f,1.26f,-2.799f,.08f,.68f,.29f,"5698885");
@@ -46,7 +38,8 @@ public partial class Spring {
     }
     void Sink(float x,float z,float rot,bool home){
         var t=Furn("vanity",x,z,1.07f,.77f,.53f,rot,0,"cab",home?Oak:Green).transform;
-        var a=PropAt(home?"mirror":"bathMirror",home?"거울":"",x,0,z,rot);
+        var a=PropAt(home?"mirror":"bathMirror",home?"거울":"",x,0,z,rot,home?0:58,Glass);
+        if(!home)Volume(a.transform,V(0,.823f,0),V(.84f,.093f,.49f));
         t=a.transform;
         Profile(t,"washbasin",Vector3.zero,White,V(.35f,.764f,.19f),V(.428f,.809f,.249f),
             V(.43f,.833f,.25f),V(.421f,.841f,.244f),V(.39f,.841f,.22f),V(.375f,.833f,.207f),
@@ -79,7 +72,7 @@ public partial class Spring {
         Window(.065f,1.58f,6,90,1.26f);Rug(8,6,14,.88f);
         Living();
         Sink(.36f,8.67f,90,false);
-        B(world,2.93f,1.04f,10.12f,.89f,1.81f,.05f,"5aac2bc",true);
+        B(PropAt("bathScreen","",2.93f,0,10.12f,0,34,Glass).transform,0,1.04f,0,.89f,1.81f,.05f,"5aac2bc",true);
         B(world,.063f,1.325f,9.5f,.014f,2.65f,4.88f,"4ebe1ca");
         B(world,1.75f,1.325f,11.937f,3.39f,2.65f,.014f,"4ebe1ca");
         B(world,6.2f,1.34f,11.938f,5.38f,.88f,.014f,"4ebe1ca");
@@ -88,6 +81,7 @@ public partial class Spring {
             float x=(1-i)*.6f;
             B(towels,x,.35f,0,.54f,.04f,.06f,Gold);
             B(towels,x,-.04f,.043f,.42f,.8f,.062f,i==1?"5bd8c63":"5e3d4bc",true);
+            Ink(towels,new[]{"02","03","01"}[i],x,.121f,.082f,.086f);
             int count=new[]{2,4,1}[i];
             for(int j=0;j<count;j++)Disk(towels,x+(j-(count-1)*.5f)*.082f,-.29f,.08f,.056f,.016f,Green);
         }
@@ -96,16 +90,16 @@ public partial class Spring {
             var nightstand=Furn(null,x,.49f,.63f,.57f,.58f);
             Art(nightstand.transform,"bedside-table-lamp",V(0,.57f,0),V(.26f,.46f,.26f));
         }
-        Rug(10.3f,2.72f,2,.66f);Furn("reading",8.32f,2,1.42f,1.79f,.38f,90,0,"shelf");
+        Rug(10.3f,2.72f,2,.66f);Bookcase(0,8.32f,0,2,90);
         Chest(1,11.18f,4.58f,180);Chest(6,13.69f,4.63f,180);Chest(9,6.42f,5.23f,0);
         Furn("wardrobe",14.28f,.41f,2.98f,2.25f,.61f);
         Furn(null,12.79f,1.55f,1.32f,.52f,.32f,90,0,"shelf",Oak,52);
         var mirror=PropAt("glass","",15.89f,.12f,2.4f,-90,32,Glass).transform;
-        B(mirror,0,1,0,.88f,2,.08f,Glass,true);
-        var loop=PropAt("loop","다락 고리",14.9f,1.45f,2.45f).transform;
+        DressingMirror(mirror);
+        var loop=PropAt("loop","다락 고리",14.9f,1.45f,1.22f).transform;
         Rod(loop,0,.61f,0,.023f,1.19f,Gold);Disk(loop,0,0,0,.15f,.04f,Gold);Volume(loop,V(0,.28f,0),V(.32f,.88f,.31f));
-        ladder=PropAt("up","다락으로",14.9f,0,2.45f).transform;Steps(ladder);
-        Kitchen();OtherFloors();Dressing();LeaveNotes();FitMounts();
+        ladder=PropAt("up","다락으로",14.9f,0,1.22f).transform;Steps(ladder);
+        Kitchen();OtherFloors();Dressing();LeaveNotes();FitMounts();InstallRecords();
     }
     void Steps(Transform t){
         for(int k=-1;k<=1;k+=2)B(t,k*.39f,1.3f,0,.065f,2.74f,.1f,Oak).localEulerAngles=V(16,0,0);
@@ -117,7 +111,7 @@ public partial class Spring {
         var west=Furn("kitchenWest",3.95f,10.03f,2.49f,.9f,.69f,90);
         var prep=Furn("prep",6.16f,11.58f,4.97f,.9f,.69f,180);
         Window(4.93f,1.73f,11.92f,180);
-        var hot=PropAt("heat","온열 받침",6.38f,.90f,11.48f,180);
+        var hot=PropAt("heat","온열 받침",6.38f,.90f,11.48f,180,64,Steel);
         Attach(hot,"prep",.83f);
         B(hot.transform,0,.06f,0,.61f,.13f,.47f,Green,true);
         Rod(hot.transform,0,.14f,0,.37f,.036f,Cream);Disk(hot.transform,.21f,.07f,.24f,.074f,.03f,Red);
@@ -127,8 +121,9 @@ public partial class Spring {
         Furn("dining",7.86f,8.14f,.96f,.78f,1.48f,0,0,"table",Oak);
         foreach(int k in new[]{-1,1})Furn(null,7.86f+k*.73f,7.99f,.41f,.46f,.42f,-90*k,0,"chair",Wood,50);
         Chest(10,7.79f,8.46f,-90,.78f);
-        Art(world,"front-load-washing-machine",V(9.91f,0,11.49f),V(.97f,1.06f,.81f),180);
-        Volume(world,V(9.91f,.52f,11.49f),V(.97f,1.04f,.81f));
+        var washer=PropAt("washer","",9.91f,0,11.49f,180,128,Steel).transform;
+        Art(washer,"front-load-washing-machine",Vector3.zero,V(.97f,1.06f,.81f));
+        Volume(washer,V(0,.52f,0),V(.97f,1.04f,.81f));
         Furn("utilityShelf",9.36f,9.5f,1.6f,1.49f,.4f,90,0,"shelf");
         Stairwell();
     }
@@ -143,15 +138,16 @@ public partial class Spring {
         Chest(3,6.47f,2.53f,90,3.1f);
         Furn("shelf",6.41f,4.13f,1.23f,.72f,.52f,90,3.1f);
         Chest(11,6.44f,4.13f,90,3.82f);
-        var films=PropAt("films","라이트박스",9.9f,4.45f,4.84f,180).transform;
+        var films=PropAt("films","라이트박스",9.9f,4.45f,4.84f,180,63,Glass).transform;
         B(films,0,0,0,1.62f,.91f,.12f,Dark,true);
         for(int i=-1;i<=1;i++)B(films,i*.48f,0,.065f,.41f,.61f,.03f,Lamp);
-        for(int i=0;i<6;i++)Furn(null,7+i*1.22f,.55f,.91f,.44f+i%3*.16f,.78f,0,3.1f,"cab",Oak,32);
+        AtticFurniture();
         Steps(PropAt("back","옷방으로",14.98f,3.1f,2.45f).transform);
         Wall(6,7.95f,1.9f,true,-2.8f);Wall(6,11.05f,1.9f,true,-2.8f);
         Door("cargo","운반문",6,9.5f,1.2f,90,-2.8f,true);
         Chest(7,10.5f,7.44f,0,-2.8f);
         Workshop();
+        InstallVideoDeck();InstallSpeakers();
         var lift=PropAt("lift","지연 운반기",9,-2.8f,11.58f,180).transform;
         B(lift,0,1,0,2.62f,2,.62f,"304746",true);
         B(lift,0,.07f,0,2.68f,.14f,.652f,Steel);
