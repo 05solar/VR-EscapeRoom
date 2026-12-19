@@ -1,0 +1,41 @@
+# Unity caches and local editor state
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/MemoryCaptures/
+/Recordings/
+
+# Generated Windows builds
+/Build/
+/Builds/
+/Play/
+/Release/
+/Windows/
+/Workshop/
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+
+# Local documentation, submission files and packaged Windows build
+/[Dd]ocs/
+/방탈출_Windows.zip
+
+# Standalone cutscene exports
+/엔딩 영상/**/*.mp4
+
+# Local tools and editor files
+__pycache__/
+*.py[cod]
+*.blend[0-9]*
+.vs/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.log
+Thumbs.db
+.DS_Store
+.env
+.env.*

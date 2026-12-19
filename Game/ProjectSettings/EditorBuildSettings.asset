@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 17e282d229634d94d8beed7041db1bf5
+  - enabled: 1
+    path: Assets/Scenes/Home.unity
+    guid: 309e0625971d50d4da6e2af4276abaef
+  - enabled: 1
+    path: Assets/Scenes/Alley.unity
+    guid: ce1091261f5cf3646bd6e06da8981883
+  - enabled: 1
+    path: Assets/Scenes/EscapeRoom.unity
+    guid: 4b98093f626137946bdb76c1e360b869
+  - enabled: 1
+    path: Assets/Scenes/Ending.unity
+    guid: 46f6552f3578be645820429416dce898
+  m_configObjects:
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 33b1384d7c2ef494c82d96bdbf37b626, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: fa0fc22a1ae912b4a8f8dbdbddff349e, type: 2}
