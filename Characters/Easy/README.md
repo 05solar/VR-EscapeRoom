@@ -1,4 +1,4 @@
-# 마지막 태엽 · Easy 여고생
+# 방탈출 · Easy 여고생
 
 ## 파일
 
@@ -23,7 +23,7 @@ Blender에서 Alt+H로 EasyRig를 표시하고 뷰포트 오버레이를 켜면 
 & '.\Library\blender-4.5.4-windows-x64\blender.exe' -b '.\Characters\Easy\Easy.blend' --python-exit-code 1 -P '.\Tools\easy_blender.py' -- export
 ```
 
-이 명령은 Easy.skin을 갱신합니다. Unity에서 Last Spring → Import Easy outfit을 실행한 뒤 Build Windows를 선택합니다. Easy.skin이 프리팹보다 최신이면 빌드할 때도 임포트됩니다. 테스트 명령은 다음과 같습니다.
+이 명령은 Easy.skin을 갱신합니다. Unity에서 방탈출 → Import Easy outfit을 실행한 뒤 Build Windows를 선택합니다. Easy.skin이 프리팹보다 최신이면 빌드할 때도 임포트됩니다. 테스트 명령은 다음과 같습니다.
 
 ```powershell
 .\Play\LastSpring.exe -checkRoom -logFile Logs/check.log

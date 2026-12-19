@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 
 public partial class Spring {
-    const float PowerOn=2.7f,NewsStart=3.93f;
+    const float PowerOn=2.7f,NewsLead=3.25f/1.1f; // Match the pitch-preserving tempo edit of newsIntro.wav.
     static readonly string[] Bulletin={"news0","news1","news2","news3","news4","news5"};
     static readonly string[] Headlines={"시민 무작위 납치 잇따라","경찰, 실종 피해자 수색 중","늦은 밤 외출 자제 당부"};
     Transform bedroomPanel,remote,newsSet;
@@ -47,7 +47,7 @@ public partial class Spring {
             for(int j=0;j<4;j++)B(remote,0,.012f,.093f-j*.02f,.034f,.005f,.008f,Steel);
         }
         NewsStudio();
-        reactionAt=-1;nextLine=NewsStart;articulation=0;
+        reactionAt=-1;nextLine=PowerOn+NewsLead;articulation=0;
         if(replay)elapsed=PowerOn;
         NewsFilm(elapsed);
     }
@@ -62,6 +62,9 @@ public partial class Spring {
         if(!replayNews)ViewerPose(time);
         if(time>=PowerOn&&reactionAt<0&&!bedroomPanel.gameObject.activeSelf){
             Fx("remote");bedroomPanel.gameObject.SetActive(true);
+            // Start the report on the jingle's quiet tail, even if power-on was a frame late.
+            if(cfg.bgm>0)cinemaSound.PlayOneShot(sounds["newsIntro"],cfg.bgm*.0056f);
+            nextLine=time+NewsLead;
         }
         if(time>=nextLine){
             if(subIndex+1<Bulletin.Length){
@@ -79,7 +82,7 @@ public partial class Spring {
             float k=Ease(.2f,2.95f,time);
             Frame(V(2.28f+.14f*k,1.39f,.31f),V(1.32f+.39f*k,.83f+.27f*k,2.52f),49);
         }else if(reactionAt<0){
-            float zoom=Ease(3.03f,NewsStart,time);
+            float zoom=Ease(3.03f,PowerOn+NewsLead,time);
             // Frame the actual television, leaving room below its bezel for dialogue.
             var panel=bedroomPanel.position;
             var from=panel+Vector3.left*Mathf.Lerp(1.55f,1.29f,zoom)+Vector3.up*Mathf.Lerp(.09f,.025f,zoom);
@@ -119,7 +122,7 @@ public partial class Spring {
         a.hands[0].SetPositionAndRotation(b[7].position-a.transform.forward*.04f,
             Quaternion.LookRotation(Vector3.down,a.transform.forward));
     }
-    void NewsStudio(){
+    void NewsStudio(bool closing=false){
         if(!newsFeed){
             newsFeed=new RenderTexture(1920,1080,24){antiAliasing=2,name="Evening bulletin"};
             newsMonitor=new Material(Resources.Load<Shader>("CRT")){mainTexture=newsFeed};
@@ -143,9 +146,9 @@ public partial class Spring {
         }
         filter.sharedMesh=anchorMesh;
         B(newsSet,.503f,1.885f,.32f,.217f,.067f,.01f,"6d11a36");
-        Ink(newsSet,"●  LIVE",.503f,1.885f,.34f,.04f,White);
-        Ink(newsSet,"NEWS  24",.371f,1.602f,.33f,.071f,White);
-        B(newsSet,.37f,1.55f,.322f,.328f,.005f,.006f,"669dfff");
+        Ink(newsSet,closing?"NEWS 24":"●  LIVE",.503f,1.885f,.34f,.04f,White);
+        if(!closing)Ink(newsSet,"NEWS  24",.371f,1.602f,.33f,.071f,White);
+        if(!closing)B(newsSet,.37f,1.55f,.322f,.328f,.005f,.006f,"669dfff");
         B(newsSet,0,1.312f,.32f,1.314f,.138f,.01f,"6eef4fd");
         B(newsSet,.565f,1.312f,.333f,.184f,.138f,.01f,"6b6122f");
         Ink(newsSet,"속보",.565f,1.312f,.35f,.061f,White);

@@ -11,13 +11,13 @@ import guide_fonts
 for face,style in [('M','Regular'),('B','Bold'),('H','ExtraBold'),('S','SemiBold')]:
     fm.registerFont(TTFont(face,'Logs/GuideFonts/'+style+'.ttf'))
 md=Path('PUZZLES.md').read_text('utf-8-sig')
-pages=re.split('^### ',md.split('## 엔딩 9종')[0],flags=re.M)
+pages=re.split('^### ',md.split('## 엔딩 5종')[0],flags=re.M)
 assert len(pages)==17
-screens="Evidencetowels Evidenceshift CandleSeated Sockets Evidencemap Film2 Symbols Evidencesample Evidencedrum Casting6 Evidencebench Relay AudioLock Evidenceprint ScaleA Recorder".split()
+screens="Casting1 Books0 CandleSeated AlarmDetail Books1 Film2 Symbols Combination Casting5 Casting6 Casting7 Relay AudioLock LakeAwake ScaleA Recorder".split()
 W,H=A4
 c=Canvas('PUZZLES.pdf',pagesize=A4,pageCompression=1)
-c.setTitle('마지막 태엽   |   퍼즐 풀이와 엔딩 공략')
-c.setAuthor('마지막 태엽')
+c.setTitle('방탈출   |   퍼즐 풀이와 엔딩 공략')
+c.setAuthor('방탈출')
 ink='#152f31'; rust='#a24325'; teal='#11605b'; gray='#4a6264'; pale='#e2efeb'; hair='#c7d4d1'
 def box(x,t,w,h,color):
     c.setFillColor(HexColor(color));c.rect(x,H-t-h,w,h,fill=1,stroke=0)
@@ -38,11 +38,11 @@ def wrap(x,t,s,w,size=10,f='M',color=ink,dy=15):
     txt(x,t,line,size,f,color);return t+dy
 def head(n,chapter):
     box(0,0,W,6,teal)
-    txt(37,36,'마지막 태엽     /     '+chapter,12,'B',teal)
-    txt(W-37,36,'LAST SPRING     /     '+str(n).zfill(2),9,'B',gray,True)
+    txt(37,36,'방탈출     /     '+chapter,12,'B',teal)
+    txt(W-37,36,'ESCAPE ROOM     /     '+str(n).zfill(2),9,'B',gray,True)
     for y in (50,790):box(37,y,W-74,.8,hair)
     txt(37,811,'퍼즐 풀이와 엔딩 공략    ·    정답 및 엔딩 포함',9,'M',gray)
-    txt(W-37,811,f'{n}   /   23',9,'B',teal,True)
+    txt(W-37,811,f'{n}   /   21',9,'B',teal,True)
 def bookmark(name,title,top):
     c.bookmarkHorizontalAbsolute(name,H-top)
     c.addOutlineEntry(title,name)
@@ -61,8 +61,10 @@ head(1,'진행 경로')
 bookmark('home','진행 경로와 조작',0)
 shot('Alley',37,66,W-74,127)
 txt(37,237,'퍼즐 풀이와 엔딩 공략',30,'B')
-txt(38,262,'제한 시간 15분    /    출구 2곳    /    퍼즐 16개    /    엔딩 9종',14,'M',teal)
-txt(38,284,'정답과 결말이 포함된다. 아래 번호는 공략 순서다. 게임 속 쪽지에는 수수께끼만 남아 있다.',12,'M',rust)
+txt(W-37,235,'20쪽   사진으로 찾는 단서',11,'B',teal,True)
+link('objects',420,207,138,36)
+txt(38,262,'제한 시간 15분    /    출구 2곳    /    퍼즐 16개    /    엔딩 5종',14,'M',teal)
+txt(38,284,'정답과 결말이 포함된다. 아래 번호는 공략 순서다. 복도에는 쪽지 한 장이 있다.',12,'M',rust)
 data=re.findall(r'^- \*\*(.+?)\*\* (.+)$',pages[0],re.M)
 y=318
 for title,body in data:
@@ -78,18 +80,18 @@ for i,(key,title) in enumerate([('ends','02   엔딩 조건'),('p01','03   현�
     box(x,740,100,35,pale);txt(x+11,762,title,12,'B',teal);link(key,x,740,100,35)
 c.showPage()
 head(2,'엔딩을 고르는 법')
-bookmark('ends','엔딩 9종과 달성 방법',0)
-txt(37,96,'엔딩 9종과 달성 방법',23)
-part=md.split('## 엔딩 9종과 달성 방법')[1].split('## 결말에서')[0].strip()
+bookmark('ends','엔딩 5종과 달성 방법',0)
+txt(37,96,'엔딩 5종과 달성 방법',23)
+part=md.split('## 엔딩 5종과 달성 방법')[1].split('## 결말에서')[0].strip()
 wrap(37,125,part.split('\n')[0],W-74,11.45,dy=16.8)
 rows=[row.strip('|').split(' | ') for row in part.splitlines() if row.startswith('| ')]
-assert len(rows)==10
+assert len(rows)==6
 for i,row in enumerate(rows):
-    top=170+i*27
-    if not i or i%2==0:box(37,top,W-74,27,teal if not i else pale)
+    top=180+i*39
+    if not i or i%2==0:box(37,top,W-74,39,teal if not i else pale)
     for j,(x,s) in enumerate(zip([46,161,249,313,389],row)):
-        txt(x,top+18,s.strip(),11.25,'M','#ffffff' if not i else teal if not j else ink)
-    if i:link('film'+str(i),37,top,W-74,27)
+        txt(x,top+24,s.strip(),11.25,'M','#ffffff' if not i else teal if not j else ink)
+    if i:link('film'+str(i),37,top,W-74,39)
 txt(37,466,'대신 지하로 나가려면',18,'B',teal)
 y=wrap(37,491,part.split('####')[1].strip().split('\n')[-1],W-74,11.45,dy=16.8)
 txt(37,y+21,'증거 판정에서 주의할 점',18,'B',teal)
@@ -110,6 +112,9 @@ for i,part in enumerate(pages[1:]):
     txt(37,y+46,'위치',12,'B',teal);end=wrap(78,y+46,d['위치'],W-115,11.5,color=gray)
     assert end<=y+79
     shot(screens[i],37,y+79,203,152,1.09)
+    if num in ('02','05'):
+        txt(W-37,y+17,'단계별 화면 보기    /    21쪽',10.3,'B',teal,True)
+        link('popup',W-186,y,149,25)
     t=y+89
     for key in ['원리','풀이']:
         txt(256,t,key,12,'B',teal)
@@ -125,7 +130,7 @@ for i,part in enumerate(pages[1:]):
     if i%2==0:box(37,y+345,W-74,.7,hair)
     else:c.showPage()
 head(11,'결말에서 보이는 장면')
-bookmark('scenes','캐릭터와 증거별 후일담',0)
+bookmark('scenes','출구와 신고 장면',0)
 txt(37,96,'탈출 후에 무슨 일이 일어났나',24)
 part=md.split('## 결말에서 보이는 장면')[1].split('## 단서가')[0].strip()
 entries=re.findall(r'^- \*\*(.+?)\*\* (.+)$',part,re.M)
@@ -149,15 +154,15 @@ for title,body in re.findall(r'^- \*\*(.+?)\*\* (.+)$',part,re.M):
     y=wrap(119,y,body,436,11.6,dy=16)+12
 assert y<635,y
 shot('AudioLock',37,629,252,130,1.1)
-shot('Verdict',305,629,252,130)
+shot('Escape2_1_Report',305,629,252,130)
 txt(37,779,'기록 서랍의 시연 녹음',11,'M',gray)
-txt(305,779,'두 증거가 일치했을 때의 심사 결과',11,'M',gray)
+txt(305,779,'집 TV에 나온 검거 보도',11,'M',gray)
 c.showPage()
 head(13,'특별 엔딩')
 bookmark('demolition','파괴왕 달성 방법',0)
-txt(37,95,'파괴왕   ·   몸이 좋으면 머리는 고생하지 않는다',20)
-txt(W-37,92,'23쪽   타격 횟수',10,'S',teal,True);link('hits',467,65,91,36)
-part=md.split('## 파괴왕 · 몸이 좋으면 머리는 고생하지 않는다')[1].split('## 엔딩별 컷씬')[0].strip()
+txt(37,95,'파괴왕 달성 조건과 캐릭터별 대사',20)
+txt(W-37,92,'19쪽   타격 횟수',10,'S',teal,True);link('hits',467,65,91,36)
+part=md.split('## 파괴왕 달성 조건과 캐릭터별 대사')[1].split('## 엔딩별 컷씬')[0].strip()
 shot('Blast365',37,115,521,223)
 y=wrap(37,368,part.splitlines()[0],W-74,11.8,dy=16)+14
 for title,body in re.findall(r'^- \*\*(.+?)\*\* (.+)$',part,re.M):
@@ -171,7 +176,7 @@ assert y<=793
 c.showPage()
 scenes=md.split("## 엔딩별 컷씬과 공략")[1].split("## 방망이 타격과 회수")[0]
 chapters=re.split(r'^### \d+\. ',scenes,flags=re.M)[1:]
-assert len(chapters)==9
+assert len(chapters)==5
 Path('Docs/Endings').mkdir(exist_ok=True)
 for n,chapter in enumerate(chapters,1):
     name,brief=chapter.strip().split('\n\n')[:2]
@@ -202,7 +207,7 @@ for n,chapter in enumerate(chapters,1):
     end=wrap(104,730,tip,440,11,'M',ink,15.5)
     assert end<=779,(name,end)
     c.showPage()
-head(23,'가구와 보상')
+head(19,'가구와 보상')
 bookmark('hits','방망이 타격 횟수와 회수품',0)
 txt(37,95,'방망이 타격 횟수와 회수품',23,'H')
 txt(W-37,92,'13쪽   파괴왕 경로',10,'S',teal,True);link('demolition',440,65,118,35)
@@ -223,15 +228,71 @@ for title,body in re.findall(r'^- \*\*(.+?)\*\* (.+)$',part,re.M):
 assert y<=773,y
 txt(37,770,'표에서 가구를 선택하면 해당 퍼즐의 위치와 풀이로 이동한다.',10,'S',teal)
 c.showPage()
+head(20,'집 안의 단서')
+bookmark('objects','사진으로 찾는 단서',0)
+txt(37,94,'사진으로 찾는 단서',23,'H')
+txt(W-37,91,'01쪽   진행 경로',10,'S',teal,True)
+link('home',435,64,123,36)
+txt(37,120,'사진을 누르면 해당 퍼즐의 풀이로 이동한다. 번호는 공략 순서다.',11,'M',gray)
+locations=[
+    ('01','침실','접은 천과 밀랍 상자','Dressed1'),
+    ('02','침실','가운데 튀어나온 붉은 책','ShelfRoom0'),
+    ('03','다용도실','세탁기 위 퓨즈','Locationi세라믹 퓨즈'),
+    ('04','거실','TV 옆 탁상시계','Locationshift'),
+    ('05','다락','가운데 튀어나온 청록색 책','ShelfRoom1'),
+    ('06','다락','책상 위 라이트박스','AtticDesk'),
+    ('08','주방','붉은 띠가 있는 병','Dressed4'),
+    ('09','다용도실','물레방아 모형','Dressed5'),
+    ('10','옷방','반짇고리와 바늘꽂이','Dressed6'),
+    ('11','지하','공구함 옆 철판','Dressed7'),
+    ('15','주방','식탁 위 양팔저울','Dressed10'),
+    ('16','다락','금고 옆 녹음기','Dressed11'),
+]
+for i,(num,room,label,src) in enumerate(locations):
+    x=37+(i%3)*176.8
+    y=142+(i//3)*160
+    shot(src,x,y,167.5,100,1.22)
+    txt(x,y+119,num,11,'B',rust)
+    txt(x+22,y+119,room,11,'B',teal)
+    txt(x,y+137,label,11,'M')
+    link('p'+num,x,y,167.5,142)
+c.showPage()
+head(21,'책장 속 그림책')
+bookmark('popup','두 그림책의 단계별 풀이',0)
+txt(37,84,'그림이 바뀌는 순간',23,'H')
+txt(37,106,'각 장면을 누르면 해당 책장의 풀이로 돌아갑니다. 칸과 거울은 왼쪽 위에서 가로로 셉니다.',10.6,'M',gray)
+for col,(num,name,steps) in enumerate([
+    ('02','침실   ·   책',[
+        ('Books0','조각을 밀어 숲과 가지를 잇는다.'),
+        ('ReadBook0','달을 떼어 새장에 난 초승달 홈에 끼운다.'),
+        ('CageSeed','새장 안의 씨앗을 꺼내 날아가는 새에게 준다.'),
+        ('CageFeather','오른쪽 아래로 떨어진 깃털을 집는다.')]),
+    ('05','다락   ·   책',[
+        ('Books1','나방을 먼저 건너편에 내려 주고 혼자 돌아온다.'),
+        ('BankWarning','붉은 두 문양을 한쪽에 두고 떠날 수 없다.'),
+        ('ReadBook1','모두 건너면 거울을 돌려 빛을 꺾는다.'),
+        ('MoonLit','아래쪽 불 여덟 개와 오른쪽 원을 모두 밝힌다.')])
+]):
+    x=37+col*266
+    txt(x,136,num,14,'B',rust)
+    txt(x+29,136,name,14,'B',teal)
+    for row,(src,caption) in enumerate(steps):
+        y=147+row*159
+        shot(src,x,y,254,131,1.18)
+        txt(x,y+146,str(row+1),10.8,'B',rust)
+        txt(x+17,y+146,caption,10.8,'M')
+        link('p'+num,x,y,254,151)
+c.showPage()
 c.save()
 import pymupdf as pdf
 doc=pdf.open('PUZZLES.pdf')
-assert len(doc)==23
+assert len(doc)==21 and len(doc[19].get_links())==13
+assert len(doc[20].get_links())==len(doc[20].get_images())==8
 for i,page in enumerate(doc):
     text=page.get_text()
-    assert '마지막 태엽' in text and '\ufffd' not in text
+    assert '방탈출' in text and '\ufffd' not in text
     if 2<=i<=9:assert text.count('정답')==3
-    if 13<=i<=21:assert len(page.get_images())==4
+    if 13<=i<=17:assert len(page.get_images())==4
     assert any('Pretendard' in font[3] for font in page.get_fonts())
     page.get_pixmap(matrix=pdf.Matrix(.92,.92)).save(f'Logs/guide{i}.png')
 print('PDF verified')

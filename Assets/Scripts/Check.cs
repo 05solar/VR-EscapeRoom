@@ -63,10 +63,15 @@ public partial class Spring {
             r=new Run();r.Choose(h);r.Begin();
             if((evidence&1)!=0)r.Take(TapeName);
             if((evidence&2)!=0)r.Mark("done11");
-            var expected=new[]{new[]{"재촬영 거절","참가자 17호","졸업 작품 시연회","동종 업계의 신고"}[h],"시연 영상","302호의 무전","전원 탈락"}[evidence];
             foreach(var exit in new[]{"현관","지하 운반문"}){
+                var expected=evidence!=0?"범인 검거":exit=="현관"?"현관 탈출":"지하 탈출";
                 r.result=exit;
                 AssertRoom(EndingTitle()==expected,"ending "+exit+"/"+expected);
+                for(int j=0;j<14;j++)r.Hit("test"+j,1,2);
+                AssertRoom(r.FurnitureCount==14&&EndingTitle()==expected,"14 retains route");
+                r.Hit("test14",1,2);r.Hit("test14",1,2);
+                AssertRoom(r.FurnitureCount==15&&EndingTitle().StartsWith("파괴왕"),"15 overrides route");
+                for(int j=0;j<15;j++)r.flags.Remove("brokentest"+j);
             }
             r.result="시간 초과";AssertRoom(EndingTitle()=="배드 엔딩","timeout overrides evidence");
         }
@@ -74,7 +79,7 @@ public partial class Spring {
         Debug.Log("ALL ENDING TITLES COMPLETE");
         var legacy=new Run();legacy.digits[1]="010";legacy.Mark("done4");legacy.Take("계단 열쇠");
         legacy.Mark("shelf/0/0");legacy.Mark("shelf/1");legacy.UpgradeLocks();
-        AssertRoom(legacy.digits[1]=="0000"&&legacy.Has("shelf/1")&&!legacy.Has("shelf/0/0")&&legacy.Done(4)&&legacy.bag.Contains("계단 열쇠"),"migrate prior progress");
+        AssertRoom(legacy.digits[1]=="000000"&&legacy.Has("shelf/1")&&!legacy.Has("shelf/0/0")&&legacy.Done(4)&&legacy.bag.Contains("계단 열쇠"),"migrate prior progress");
         AssertRoom(!legacy.HeatStep(0),"heater without power");
         legacy.Take("세라믹 퓨즈");legacy.Fit("세라믹 퓨즈");legacy.Take("초");legacy.Fit("초");
         for(int i=0;i<4;i++)legacy.HeatStep(2);
@@ -82,7 +87,14 @@ public partial class Spring {
         legacy.HeatStep(0);legacy.HeatStep(2);
         legacy=JsonUtility.FromJson<Run>(JsonUtility.ToJson(legacy));
         legacy.HeatStep(0);legacy.HeatStep(1);AssertRoom(legacy.wax==0,"saved heat cycle");
-        AssertRoom(sounds.Count==74,"all CC0 sound clips loaded");
+        AssertRoom(sounds.Count==81&&sounds.ContainsKey("newsIntro"),"CC0 effects and news jingle loaded");
+        int oldLevel=cfg.fx;
+        cfg.fx=0;PuzzleFx("woodSlide");PuzzleFx("reject",latch:true);
+        AssertRoom(!partAudio.isPlaying&&!lockAudio.isPlaying,"mute puzzle channels");
+        cfg.fx=oldLevel;
+        foreach(string cue in new[]{"threadPull","waterPour","woodSlide","pageTurn","stageRustle","gearSeat"})
+            AssertRoom(sounds[cue].length<.8f,"trimmed "+cue);
+        Debug.Log("PUZZLE AUDIO CHECK COMPLETE");
         foreach(var id in Bulletin)AssertRoom(script[id].clip&&script[id].clip.loadState==AudioDataLoadState.Loaded,"speech "+id);
         foreach(var id in HostLines)AssertRoom(script[id].clip&&script[id].clip.loadState==AudioDataLoadState.Loaded,"host speech "+id);
         foreach(var pair in sounds)AssertRoom(pair.Value.samples>0&&pair.Value.loadState==AudioDataLoadState.Loaded,"audio "+pair.Key);
@@ -99,6 +111,10 @@ public partial class Spring {
             a.Tick(a.left-.25f);AssertRoom(a.phase=="play"&&a.left>0,"before deadline");
             a.Tick(.25f);a.Finish("현관");AssertRoom(a.result=="시간 초과","deadline");
         }
+        void RestoreLake(Run state){
+            state.TradeReflections(0,1);state.TradeReflections(1,2);
+            AssertRoom(state.LakeStill,"reflection alignment");
+        }
         for(int hero=0;hero<4;hero++){
             var attempt=new Run();attempt.Choose(hero);attempt.Begin();
             attempt.digits[11]=Run.Answer[11];
@@ -110,9 +126,13 @@ public partial class Spring {
                     if(id==2){attempt.Fit("배터리");attempt.Take("태엽축");attempt.Fit("태엽축");InstallHand(attempt);}
                     if(id==3)attempt.Fit("새 부리 열쇠");
                 }
-                attempt.digits[id]=new string('0',Run.Answer[id].Length);
+                attempt.digits[id]=new string('9',Run.Answer[id].Length);
                 AssertRoom(!attempt.Solve(id)&&!attempt.Done(id),"wrong guess "+hero+"/"+id);
                 attempt.digits[id]=Run.Answer[id];
+                if(id==9){
+                    AssertRoom(!attempt.Solve(id),"unaligned landscape "+hero);
+                    RestoreLake(attempt);
+                }
                 if(id==10)WeighBoth(attempt);
                 if(id==11)LoadDocuments(attempt);
                 AssertRoom(attempt.Solve(id)&&!attempt.Solve(id),"correct guess "+hero+"/"+id);
@@ -124,14 +144,17 @@ public partial class Spring {
         foreach(int j in new[]{1,2,3,8,4,5,6,7,9,10,11}){
             if(j==2){g.Fit("배터리");g.Take("태엽축");g.Fit("태엽축");InstallHand(g);}
             if(j==3)g.Fit("새 부리 열쇠");
+            if(j==9)RestoreLake(g);
             if(j==10){g.weights=5;AssertRoom(!g.Solve(10),"zero");WeighBoth(g);}
-            if(j==11){LoadDocuments(g);g.digits[11]="9480025";AssertRoom(!g.Solve(11),"am");}
+            if(j==11){LoadDocuments(g);g.digits[11]="520";AssertRoom(!g.Solve(11),"am");}
             g.digits[j]=Run.Answer[j];AssertRoom(g.Solve(j),"solve"+j);g.Take(Run.Rewards[j]);
             AssertRoom(!g.Take(Run.Rewards[j]),"duplicate");
         }
         g.lift=0;g.Tick(479);g.Fit("회전륜");g.Fit("띠");g.Fit("쇠발");
         AssertRoom(!g.Ready,"early");
         foreach(int cell in new[]{2,3,4,5,7,9})g.SwitchRelay(cell-1);
+        AssertRoom(!g.Powered&&!g.VisitWindow(8),"avoid early exit");
+        foreach(int cell in new[]{0,1,2,5,4,3,6,7,8})AssertRoom(g.VisitWindow(cell),"night walk "+cell);
         AssertRoom(g.Powered&&!g.Ready,"powered before arrival");
         g=JsonUtility.FromJson<Run>(JsonUtility.ToJson(g));g.Tick(1);
         AssertRoom(g.Ready&&g.Done(11)&&g.Done(8),"restore");string slot=Path.Combine("Logs","check-save.json");
@@ -145,11 +168,12 @@ public partial class Spring {
         for(int pair=0;pair<4;pair++){
             var a=new Run();a.Choose(0);a.Begin();
             for(int j=9;j<=10;j++){
+                if(j==9)RestoreLake(a);
                 if(j==10)WeighBoth(a);a.digits[j]=Run.Answer[j];
                 if((pair&(j-8))>0)a.Hit("p"+j,Run.Hp[j],78,j);else a.Solve(j);
                 if(a.Done(j))a.Take(Run.Rewards[j]);
             }
-            a.digits[11]="9482325";LoadDocuments(a);
+            a.digits[11]=Run.Answer[11];LoadDocuments(a);
             AssertRoom(a.Solve(11)&&!a.Solve(11),"radio "+pair);
         }
         Debug.Log("RULES COMPLETE");
@@ -261,63 +285,125 @@ public partial class Spring {
             AssertRoom(hit==control,"detail ray "+where+" index "+controls.IndexOf(control)+" actual "+controls.IndexOf(hit));
         }
     }
+    IEnumerator LakeChecks(){
+        var file=new Run();file.Choose(1);file.Begin();file.digits[9]="12010";LoadRun(file);
+        AssertRoom(r.digits[9]==""&&!r.LakeStill&&NoteContents(9)==Run.Noise,"photo migration and unreadable note");
+        Place(V(6.42f,0,6.57f),180,11);Physics.SyncTransforms();Walk(0);
+        yield return Shot("LakeChest");
+        Walk(0,true);
+        AssertRoom(panel=="puzzle"&&puzzle==9,"hall chest pointer");
+        if(panel!="puzzle"||puzzle!=9)OpenPuzzle(9);
+        yield return Shot("LakeScrambled");CheckHitTargets("water");
+        void Tap(int i)=>Activate(controls[i],1);
+        Tap(0);
+        AssertRoom(partAudio.clip==sounds["pickup"],"lift piece without sink water");
+        yield return Shot("LakeLift");Tap(1);
+        AssertRoom(partAudio.clip==sounds["woodSlide"],"move reflection");
+        yield return new WaitForSecondsRealtime(.54f);
+        AssertRoom(r.reflections=="021","first exchange");
+        Show("");LoadRun(JsonUtility.FromJson<Run>(JsonUtility.ToJson(r)));
+        OpenPuzzle(9);yield return Shot("LakeRestored");
+        Tap(1);Tap(2);
+        yield return new WaitForSecondsRealtime(1.38f);
+        AssertRoom(r.LakeStill&&lakeView.played==0&&controls.Count==4,"first signal");
+        yield return Shot("LakeAwake");CheckHitTargets("watcher");
+        Tap(0);AssertRoom(r.digits[9]=="","no input during signal");
+        lakeView.playAt-=6;
+        foreach(char mark in Run.ShoreLights)Tap(mark-'0');
+        AssertRoom(r.digits[9]==""&&!r.Done(9)&&rejectedAt>=0,"forward order rejected");
+        Tap(3);yield return new WaitForSecondsRealtime(1.64f);
+        yield return Shot("LakeSignal");AssertRoom(etching[2].GetFloat("_Watcher")>.95f,"visitor reflected in swing");
+        lakeView.playAt-=6;Tap(1);Tap(2);
+        Show("");LoadRun(JsonUtility.FromJson<Run>(JsonUtility.ToJson(r)));
+        OpenPuzzle(9);yield return Shot("LakeEcho");
+        AssertRoom(r.digits[9]=="12"&&r.LakeStill,"echo survives reload");
+        Tap(1);Tap(0);Tap(2);
+        AssertRoom(r.Done(9)&&releasedAt>=0,"reverse signal");
+        yield return new WaitForSecondsRealtime(.92f);yield return Shot("LakeDoor");
+        yield return new WaitForSecondsRealtime(1.04f);yield return Shot("LakeCard");
+        CheckHitTargets("postcard");Tap(0);
+        AssertRoom(panel==""&&r.bag.Contains(Run.Rewards[9]),"postcard collected");
+        OpenPuzzle(9);yield return Shot("LakeOpen");
+        AssertRoom(controls.Count==0,"no duplicate postcard");Show("");
+        Debug.Log("LAKE PUZZLE COMPLETE");
+    }
+    IEnumerator PressPrints(string sequence){
+        foreach(char key in sequence){
+            int index=key>='A'?key-'A'+10:key-'0';
+            Physics.SyncTransforms();
+            var c=controls[index];var uv=detailCam.WorldToViewportPoint(c.hit.bounds.center);
+            var hit=PickControl(new Vector2(300+uv.x*1000,850-uv.y*800));
+            AssertRoom(c==hit,"print ray "+panel+"/"+puzzle+"/"+index);
+            Activate(c,1);yield return null;yield return null;
+        }
+    }
     IEnumerator DeviceChecks(){
         var restore=JsonUtility.ToJson(r);
-        foreach(int number in new[]{1,4,5,6,7,9}){
-            OpenPuzzle(number);yield return Shot("Casting"+number);CheckHitTargets("casting"+number);
-            string clicks=number==1?"3657":number==4?"2541":number==5?"22211":number==6?"22002":number==7?"11212":"11221";
-            for(int i=0;i<clicks.Length;i++){
-                var wheel=controls.Find(c=>c.wheel==i);
-                for(int n=0;n<clicks[i]-48;n++)Activate(wheel,1);
-            }
-            AssertRoom(r.Done(number),"documented dials "+number);
-        }
-        Show("");
-        foreach(int hero in new[]{1,2}){
+        foreach(int number in new[]{1,5,6,7}){
+            int hero=number%2+1;
             var trial=new Run();trial.Choose(hero);trial.Begin();LoadRun(trial);
-            int id=hero==1?4:6;
-            AssertRoom(NoteContents(id)==Run.Noise,"unreadable clue "+hero);
-            Use(props["memo"+id]);yield return Shot("Unreadable"+hero);Show("");
-            OpenPuzzle(id);yield return Shot("GuessLock"+hero);
-            AssertRoom(Legend(id,0)!="×"&&barrels[0],"dial access "+hero);
-            Submit();AssertRoom(!r.Done(id)&&rejectedAt>=0,"wrong guess remains locked");
-            for(int i=0;i<Run.Answer[id].Length&&!r.Done(id);i++){
-                var wheel=controls.Find(c=>c.wheel==i);
-                for(int step=0;step<10&&r.digits[id][i]!=Run.Answer[id][i];step++)Activate(wheel,1);
+            AssertRoom((NoteContents(9)==Run.Noise)==(hero==1),"reading level "+hero);
+            OpenPuzzle(number);yield return Shot("Casting"+number);CheckHitTargets("casting"+number);
+            Submit();AssertRoom(!r.Done(number)&&rejectedAt>=0,"wrong guess remains locked");
+            if(number==1){
+                yield return PressPrints("01");yield return new WaitForSecondsRealtime(.98f);
+                AssertRoom(cardMismatch==-1&&selectedPiece==-1,"unmatched seals close");
             }
-            yield return new WaitForSecondsRealtime(.54f);
-            AssertRoom(r.Done(id)&&shackle&&shackle.localPosition.y>.4f,"guess unlock "+hero);
-            yield return Shot("GuessOpen"+hero);
-            yield return new WaitForSecondsRealtime(.6f);
+            if(number==7){yield return PressPrints("57D");AssertRoom(r.digits[7]==Run.NailStart,"undo nail");}
+            if(number==6){yield return PressPrints("011");AssertRoom(r.threadPath=="0","undo seam");}
+            yield return PressPrints(number==1?"041325":number==5?"00000001111122":number==6?"12034231":"5706A2862AC6");
+            AssertRoom(partAudio.clip==sounds[number==1?"pickup":number==5?"woodSlide":number==6?"threadPull":"clack"]
+                &&lockAudio.clip==sounds["snap"]&&lockAudio.volume<=.2f&&partAudio.volume<=.2f,"print sounds "+number);
+            AssertRoom(r.Done(number),"print solution "+number+" actual "+r.digits[number]);
+            yield return new WaitForSecondsRealtime(1.08f);
             if(controls.Count>0)Activate(controls[0],1);
-            AssertRoom(r.bag.Contains(Run.Rewards[id]),"guess reward "+hero);
+            AssertRoom(r.bag.Contains(Run.Rewards[number]),"print reward "+number);
+            Show("");
         }
-        Debug.Log("GUESS INPUT COMPLETE");
+        Debug.Log("PRINT INPUT COMPLETE");
+        yield return LakeChecks();
         // Door checks have already spent a key. Test the safe in a fresh, locked house.
         var lockedHouse=new Run();lockedHouse.Choose(r.hero);lockedHouse.Begin();LoadRun(lockedHouse);
         Physics.SyncTransforms();
         IEnumerator InspectRecord(string id,Vector3 pos){
             var item=props[id];
-            var goal=item.transform.position+(id=="towels"?Vector3.up*.18f:Vector3.zero);
+            var goal=item.transform.position+Vector3.up*(id=="shift"?.182f:id=="films"?.39f:0);
             var aim=Quaternion.LookRotation(goal-pos-Vector3.up*1.59f).eulerAngles;
-            Place(pos,aim.y,Mathf.DeltaAngle(0,aim.x));Physics.SyncTransforms();Walk(0,true);
+            Place(pos,aim.y,Mathf.DeltaAngle(0,aim.x));Physics.SyncTransforms();Walk(0);
+            yield return Shot("Location"+id);
+            Walk(0,true);
             AssertRoom(id=="i세라믹 퓨즈"?r.bag.Contains("세라믹 퓨즈"):panel=="evidence"&&exhibit==id,"inspect "+id+" got "+panel+"/"+exhibit);
             yield return Shot("Evidence"+id);Show("");
         }
-        yield return InspectRecord("shift",V(1.24f,0,3.64f));
-        yield return InspectRecord("sample",V(5.18f,0,8.38f));
-        yield return InspectRecord("print",V(2.35f,0,3.64f));
-        yield return InspectRecord("drum",V(9.97f,0,10.61f));
+        foreach(string id in new[]{"towels","sample","drum","map","print","bench"})
+            AssertRoom(!props.ContainsKey(id),"remove redundant hint "+id);
+        yield return InspectRecord("shift",V(1.93f,0,.81f));
         yield return InspectRecord("i세라믹 퓨즈",V(9.91f,0,10.54f));
-        yield return InspectRecord("towels",V(1.68f,0,10.65f));
-        yield return InspectRecord("map",V(9.43f,3.1f,1.59f));
-        yield return InspectRecord("bench",V(8.44f,-2.8f,8.87f));
-        yield return InspectRecord("films",V(9.9f,3.1f,3.62f));
+        yield return InspectRecord("films",V(10.22f,3.1f,2.14f));
+        var desk=props["atticDesk"];
+        r.Hit(desk.id,desk.hp,desk.hp);Sync();
+        AssertRoom(Mathf.Abs(props["films"].transform.position.y-3.1f)<.01f,"lightbox settles on floor");
+        yield return new WaitForSecondsRealtime(.7f);
+        var fromFloor=V(10.18f,3.1f,1.58f);
+        var look=Quaternion.LookRotation(props["films"].transform.position+Vector3.up*.39f-fromFloor-Vector3.up*1.59f).eulerAngles;
+        Place(fromFloor,look.y,look.x);Physics.SyncTransforms();Walk(0,true);
+        AssertRoom(panel=="evidence"&&exhibit=="films","lightbox works after desk breaks");Show("");
+        pickupTime=0;
+        foreach(int id in new[]{1,4,5,6,7,10,11}){
+            var chest=props["p"+id].transform;
+            var from=chest.position+chest.forward*1.42f;
+            if(id==10)from.y=0;
+            if(id==11)from.y=3.1f;
+            Place(from,chest.eulerAngles.y+180,id==11?24:22);
+            Physics.SyncTransforms();Walk(0,true);
+            AssertRoom(panel=="puzzle"&&puzzle==id,"inspect decorated drawer "+id);
+            Show("");yield return Shot("Dressed"+id);
+        }
         r.Take("투광 필름");Use(props["films"]);yield return Shot("InsertMask");Activate(controls[0],1);
         yield return new WaitForSecondsRealtime(.96f);yield return Shot("Film0");CheckHitTargets("filter");
-        for(int n=0;n<2;n++){Activate(controls[1],1);yield return null;yield return null;}
-        AssertRoom(r.filterTurn==2,"filter rotation");yield return Shot("Film2");Show("");
-        for(int i=1;i<=13;i++){
+        yield return PressPrints("001");
+        AssertRoom(r.filterTurn==2&&r.eclipse==1,"filter rotation");yield return Shot("Film2");Show("");
+        foreach(int i in new[]{9}){
             var page=props["memo"+i].transform;
             var from=page.position+page.parent.forward*1.04f;
             from.y=(i==3||i==8||i==11?3.1f:i==7||i==13?-2.8f:0)+1.59f;
@@ -325,7 +411,7 @@ public partial class Spring {
             Place(from-Vector3.up*1.59f,view.y,Mathf.DeltaAngle(0,view.x));
             Walk(0);UpdateNoteRims();
             AssertRoom(target==props["memo"+i]&&target.label=="쪽지"&&noteRims[i].enabled,"near note "+i);
-            if(i==2||i==4||i==8){
+            if(i==9){
                 yield return Shot("NearNote"+i);
                 // A pickup notice can follow the prompt while a recent reward is still visible.
                 int prompt=texts.FindIndex(0,tn,t=>t.text=="쪽지");
@@ -344,15 +430,10 @@ public partial class Spring {
         }
         Place(V(7.46f,0,10.04f),90,23);yield return Shot("Cabinet");
         Walk(0,true);AssertRoom(panel=="puzzle"&&puzzle==4,"cupboard click");yield return Shot("Combination");
-        for(int i=0;i<4;i++){
-            var c=controls.Find(k=>k.wheel==i);
-            var uv=detailCam.WorldToViewportPoint(c.pivot.position);
-            var selection=PickControl(new Vector2(300+uv.x*1000,850-uv.y*800));
-            AssertRoom(c==selection,"wheel ray "+i);
-            for(int j=0;j<Run.Answer[4][i]-48;j++)Activate(selection,1);
-        }
+        yield return PressPrints("01122012011220");
+        AssertRoom(partAudio.clip==sounds["waterPour"]&&lockAudio.clip==sounds["snap"],"short pour and latch");
         yield return new WaitForSeconds(.56f);yield return Shot("Unlock");
-        AssertRoom(r.Done(4)&&shackle&&shackle.localPosition.y>.4f,"shackle raised");
+        AssertRoom(r.Done(4)&&releasedAt>=0,"waters balanced");
         yield return new WaitForSeconds(.56f);yield return Shot("Reward");
         AssertRoom(props["i계단 열쇠"].gameObject.activeInHierarchy,"reward in room");
         Show("");Place(V(7.46f,0,10.01f),90,52);yield return Shot("DrawerReward");
@@ -363,24 +444,24 @@ public partial class Spring {
         Activate(controls[1],1);yield return new WaitForSecondsRealtime(.53f);yield return Shot("SpringIn");yield return new WaitForSecondsRealtime(.45f);
         Activate(controls[1],1);yield return new WaitForSecondsRealtime(.94f);
         yield return Shot("AlarmDetail");CheckHitTargets("AlarmDetail");AssertRoom(r.Unlocked(2),"three clock parts");
-        foreach(int i in new[]{1,1,1,1,1,2,2,2,2,3,3})Activate(controls.Find(c=>c.wheel==i),1);
+        yield return PressPrints("0000011111111");
         AssertRoom(r.Done(2),"clock correction");
         r.Take("새 부리 열쇠");OpenPuzzle(3);yield return Shot("InsertBird");CheckHitTargets("InsertBird");Activate(controls[0],1);yield return new WaitForSecondsRealtime(.94f);
         yield return Shot("Symbols");AssertRoom(r.Unlocked(3),"key fit");
-        foreach(int i in new[]{0,0,1,4,4})Activate(controls.Find(c=>c.wheel==i),1);
+        yield return PressPrints("21002");
         AssertRoom(r.Done(3),"filter symbols");
+        AssertRoom(partAudio.clip==sounds["dial"]&&lockAudio.clip==sounds["snap"],"no duplicate key or pickup cue");
         AssertRoom(r.bag.Contains("현관 열쇠")&&!r.RecoverFrontKey(),"front key immediately after safe");
         yield return new WaitForSecondsRealtime(1.08f);yield return Shot("SafeKey");CheckHitTargets("record drawer");
         Activate(controls[0],1);yield return Shot("AudioLock");CheckHitTargets("audio");
         Activate(controls[3],1);
         for(int n=0;n<Run.Rehearsal.Length;n++){
             PlayRehearsal(nextBeat);
-            AssertRoom(rehearsalLine.text.Contains(Run.Symbols[8][Run.Rehearsal[n]-48]),"sound indicator "+n);
+            AssertRoom(litActor==Run.Rehearsal[n]-48,"sound indicator "+n);
+            AssertRoom(partAudio.clip==sounds[rehearsalSamples[litActor]]&&partAudio.volume<=.23f,"stage sound "+n);
         }
         PlayRehearsal(nextBeat);
-        foreach(int channel in new[]{2,0,1,2,1,0}){
-            Activate(controls[channel],1);yield return null;yield return null;
-        }
+        yield return PressPrints("102012");
         AssertRoom(r.Done(8),"restore tape channels");
         yield return new WaitForSecondsRealtime(1.04f);yield return Shot("CassettePrize");
         Activate(controls[0],1);
@@ -444,18 +525,11 @@ public partial class Spring {
         wallVoice.Stop();
         LoadRun(JsonUtility.FromJson<Run>(beforeFilm));
         OpenPuzzle(10);yield return Shot("Balance");CheckHitTargets("Balance");
-        // Control 0 is the pan. The bowl adds a control before it once seated.
-        IEnumerator PressAt(int index,string id){
-            Physics.SyncTransforms();
-            var c=controls[index];var uv=detailCam.WorldToViewportPoint(c.hit.bounds.center);
-            var hit=PickControl(new Vector2(300+uv.x*1000,850-uv.y*800));
-            AssertRoom(hit==c,"scale ray "+id);Activate(hit,1);yield return null;yield return null;
-        }
-        yield return PressAt(2,"bowl");yield return PressAt(4,"zero");
-        yield return PressAt(6,"30");yield return PressAt(7,"50");yield return Shot("ScaleA");
-        yield return PressAt(1,"A");AssertRoom(r.Has("mass/A")&&!r.Done(10),"scale stage one");
-        yield return PressAt(6,"remove 30");yield return PressAt(5,"20");yield return Shot("ScaleB");
-        yield return PressAt(1,"B");AssertRoom(r.Done(10),"scale stage two");
+        yield return PressPrints("3");AssertRoom(!r.Has("mass/A"),"wrong weight");
+        yield return PressPrints("12");yield return new WaitForSecondsRealtime(.57f);yield return Shot("ScaleA");
+        yield return PressPrints("3");AssertRoom(r.Has("mass/A")&&!r.Done(10),"scale stage one");
+        yield return PressPrints("10");yield return new WaitForSecondsRealtime(.57f);yield return Shot("ScaleB");
+        yield return PressPrints("3");AssertRoom(r.Done(10),"scale stage two");
         r.used.Remove("태엽축");r.Take("초");Use(props["heat"]);
         yield return Shot("Fuse");CheckHitTargets("power socket");
         Activate(controls[0],1);yield return new WaitForSecondsRealtime(.95f);yield return Shot("Heater");CheckHitTargets("Heater");
@@ -468,6 +542,10 @@ public partial class Spring {
         yield return Shot("Relay");CheckHitTargets("relay board");
         AssertRoom(r.DriveBuilt&&!r.Powered,"relay prerequisites");
         foreach(int cell in new[]{2,3,4,5,7,9}){Activate(controls[cell-1],1);yield return null;yield return null;}
+        AssertRoom(!r.Powered&&r.circuit==511,"all windows lit");
+        yield return PressPrints("011");AssertRoom(r.nightPath=="0","window backtrack");
+        yield return Shot("NightWalk");
+        yield return PressPrints("12543678");
         AssertRoom(r.Powered,"relay solution");
         yield return Shot("Fitted");
         Activate(controls[0],1);AssertRoom(r.lift==0&&!r.Ready,"lift timer started");
@@ -478,13 +556,8 @@ public partial class Spring {
         r.Take("방송 엽서");r.Take("예약표");OpenPuzzle(11);yield return Shot("Documents");
         for(int j=0;j<2;j++){Activate(controls[0],1);yield return new WaitForSecondsRealtime(.94f);}
         yield return Shot("Recorder");CheckHitTargets("Recorder");
-        AssertRoom(barrels[6],"recorder after documents");
-        string setting="9482325";
-        for(int i=0;i<setting.Length;i++){
-            var wheel=controls.Find(c=>c.wheel==i);
-            for(int n=0;n<10&&r.digits[11][i]!=setting[i];n++)Activate(wheel,1);
-        }
-        AssertRoom(r.Done(11)&&r.bag.Contains("방송 메모"),"midnight schedule");
+        yield return PressPrints("0000011222");
+        AssertRoom(r.Done(11)&&r.bag.Contains("방송 메모"),"aligned radio bands");
         LoadRun(JsonUtility.FromJson<Run>(restore));
     }
     void AimBath(Vector3 pos,Vector3 point,string id){
@@ -709,8 +782,10 @@ public partial class Spring {
             for(int j=0;j<5&&obj.gameObject.activeSelf;j++){
                 r.Tick(1);
                 float height=key=="heat"?.08f:key=="p10"?.13f:key=="p11"?.24f:key=="p2"?.29f:.64f;
-                AimAt(obj.home+obj.transform.forward*1.22f,obj.home+Vector3.up*height);
+                var book=obj==shelves[0]?readableBooks[0]:obj==shelves[1]?readableBooks[1]:null;
+                AimAt(obj.home+obj.transform.forward*1.22f,book&&j==0?book.transform.position:obj.home+Vector3.up*height);
                 Walk(0,false,true);
+                if(book&&j==0)AssertRoom(target==book,"hit shelf through book "+key);
                 AssertRoom(pendingHit==obj&&pendingPower>0,"aim "+key+" actual "+(target?target.id:"none"));
                 if(pendingHit!=obj||pendingPower<=0)yield break;
                 AdvanceSwing(.22f);
@@ -724,7 +799,11 @@ public partial class Spring {
             }
         }
         LoadRun(JsonUtility.FromJson<Run>(JsonUtility.ToJson(r)));
-        AssertRoom(!r.bag.Contains("현관 열쇠")&&r.Demolition,"restored broken safe and score");
+        AssertRoom(!r.bag.Contains("현관 열쇠")&&r.FurnitureCount==13&&!r.Demolition,"13 reward cases alone");
+        r.Hit("seat",props["seat"].hp,300);AssertRoom(!r.Demolition,"mixed 14");
+        r.Hit("kitchenIsland",props["kitchenIsland"].hp,300);
+        LoadRun(JsonUtility.FromJson<Run>(JsonUtility.ToJson(r)));
+        AssertRoom(r.FurnitureCount==15&&r.Demolition,"restored mixed 15");
         foreach(var name in new[]{"배터리","황동 분침","태엽축","새 부리 열쇠","현관 열쇠","계단 열쇠","회전륜","띠","쇠발","녹음테이프","방송 엽서","예약표","방송 메모","투광 필름"}){
             AssertRoom(props.TryGetValue("i"+name,out var item)&&item.gameObject.activeInHierarchy,"salvage "+name);
             if(item){
@@ -737,7 +816,7 @@ public partial class Spring {
             }
             AssertRoom(r.bag.Contains(name),"collected "+name+" actual "+(target?target.id:"none"));
         }
-        for(int i=1;i<=13;i++)AssertRoom(props["memo"+i].gameObject.activeInHierarchy,"surviving scrap "+i);
+        foreach(int i in new[]{9})AssertRoom(props["memo"+i].gameObject.activeInHierarchy,"surviving scrap "+i);
         Show("bag");yield return Shot("WreckBag");Show("");
         foreach(var exit in new[]{"현관","지하 운반문","시간 초과"}){
             r.result=exit;AssertRoom(EndingTitle().StartsWith(exit=="시간 초과"?"배드":"파괴왕"),"demolition precedence "+exit);
@@ -751,18 +830,20 @@ public partial class Spring {
             yield return Shot("Blast"+Mathf.RoundToInt(t*100));
         }
         AssertRoom(ruinCast&&blastBeat==3&&robes[2].gameObject.activeInHierarchy,"ruins and survivors");
-        elapsed=DemolitionLength+.05f;Movie(0);yield return Shot("WreckResult");
+        elapsed=DemolitionLength+6.29f;Movie(0);yield return Shot("BlastReport");
+        AssertRoom(reporting&&voice.clip==script["blastReport"].clip,"blast report");
+        elapsed=SuccessLength+.05f;Movie(0);yield return Shot("WreckResult");
         AssertRoom(r.phase=="result"&&!blastCloud&&wreckParts.Count==0,"clear explosion");
         for(int role=1;role<Run.Jobs.Length;role++){
             var other=JsonUtility.FromJson<Run>(restart);
             other.Choose(role);LoadRun(other);r.Finish("현관");End();
             elapsed=3.76f;Movie(0);
-            AssertRoom(voice.isPlaying&&voice.clip==script["powerWalk"+role].clip&&subtitle==script["powerWalk"+role].line,"escape voice "+role);
+            AssertRoom(script["powerWalk"+role].line!=script["powerWalk0"].line&&voice.isPlaying&&voice.clip==script["powerWalk"+role].clip&&subtitle==script["powerWalk"+role].line,"escape voice "+role);
             yield return Shot("PowerVoice"+role);
         }
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-recordWreck")>=0){
             LoadRun(JsonUtility.FromJson<Run>(restart));r.Finish("현관");End();
-            yield return CaptureSequence("WreckFilm",504);
+            yield return CaptureSequence("WreckFilm",Mathf.CeilToInt(SuccessLength*30));
             yield return null;yield return null;
             AssertRoom(r.phase=="result","continuous demolition film");
         }
@@ -808,7 +889,7 @@ public partial class Spring {
             r.Hit(prop.id,prop.hp,300,prop.p);total++;
         }
         Sync();yield return new WaitForSeconds(1.3f);
-        AssertRoom(r.FurnitureCount==total&&!r.Demolition,"ordinary count "+total);
+        AssertRoom(r.FurnitureCount==total&&r.Demolition,"ordinary count "+total);
         r.Hit("hall",95,101);Sync();AssertRoom(r.FurnitureCount==total,"doors do not count");
         var fridgeMeal=portions.Find(p=>p.id=="soda0");
         AssertRoom(fridgeMeal&&fridgeMeal.spilled&&fridgeMeal.gameObject.activeInHierarchy,"fridge salvage");
@@ -819,28 +900,228 @@ public partial class Spring {
         var spilled=portions.Find(x=>x.id=="soda0");
         Use(spilled);AssertRoom(panel=="meal","consume dropped drink");FinishMeal();
         Debug.Log("FURNITURE COMPLETE "+total);
-        for(int route=0;route<7;route++){
-            var ending=new Run();ending.Choose(route<4?route:route-4);ending.Begin();LoadRun(ending);
-            if(route==4||route==6)r.Take("녹음테이프");
-            if(route==5||route==6)r.Take("방송 메모");
-            r.left=462;r.Finish(route==3||route==5?"지하 운반문":"현관");End();
-            float[] times=route==1?new[]{2.2f,5.4f,9.38f,12.13f,15.92f,17.31f,18.39f,21.9f,24.34f,26.38f}:
-                new[]{2.2f,5.4f,11.38f,16.4f,20.35f,25.56f};
-            for(int n=0;n<times.Length;n++){
-                elapsed=times[n];Movie(0);yield return Shot("Film"+route+"_"+n);
-            }
-            if(route==1)AssertRoom(subtitle==script["arrest"].line&&pitchBeat==3&&brokenCamera,"baseball interview");
-            elapsed=SuccessLength+.2f;Movie(0);yield return Shot("Film"+route+"_result");
-        }
-        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-pitchMovie")>=0){
-            var run=new Run();run.Choose(1);run.Begin();LoadRun(run);
-            r.Finish("현관");End();yield return CaptureSequence("PitchFilm",840);
-        }
+        yield return FinaleChecks();
         Debug.Log("GUIDE CHECK COMPLETE");
+    }
+    void CheckRobeArms(Actor actor){
+        // A torso triangle bound to the wrist used to stretch across the
+        // entire sleeve. Test the fitted garment at full reach as well.
+        var bodyMesh=skinned[villains[-actor.role-1]];
+        foreach(var w in bodyMesh.boneWeights){
+            AssertRoom((w.boneIndex0<5||w.boneIndex0>10)&&(w.boneIndex1<5||w.boneIndex1>10),"coat separated from hands");
+        }
+        var pose=new Mesh();
+        for(int j=0;j<2;j++){
+            var wrist=actor.bone[7+3*j];
+            AssertRoom(actor.hands[j].parent==wrist,"glove follows wrist");
+            var cuff=actor.transform.Find("Cuff"+actor.role+"_"+(2*j-1)).GetComponent<SkinnedMeshRenderer>();
+            cuff.BakeMesh(pose);
+            var points=pose.vertices;var indices=pose.triangles;
+            float longest=0;
+            for(int i=0;i<indices.Length;i+=3)for(int n=0;n<3;n++){
+                var edge=points[indices[i+n]]-points[indices[i+(n+1)%3]];
+                longest=Mathf.Max(longest,edge.sqrMagnitude);
+            }
+            AssertRoom(longest<.09f*.09f,"no stretched sleeve triangles");
+        }
+        Destroy(pose);
+    }
+    IEnumerator FinaleChecks(){
+        int prior=Time.captureFramerate;Time.captureFramerate=30;
+        yield return null;
+        for(int h=0;h<4;h++)for(int e=0;e<2;e++){
+            var run=new Run();run.Choose(h);run.Begin();LoadRun(run);
+            if(e==1){
+                if(h!=2)r.Take(TapeName);
+                if(h>=2)r.Take("방송 메모");
+            }
+            r.Finish(h%2==1?"지하 운반문":"현관");End();
+            string id="Escape"+h+"_"+e+"_";
+            elapsed=.93f;Movie(0);yield return Shot(id+"Feed");
+            AssertRoom(controlRoom&&relayFeed.IsCreated()&&Vector3.Distance(heroBody.position,robes[0].position)>40,"isolated booth");
+            elapsed=2.46f;Movie(0);yield return Shot(id+"Cheer");
+            AssertRoom(voice.clip==script["cheer"].clip,"first cheer");
+            if(h==0&&e==0)foreach(var robe in robes)CheckRobeArms(robe.GetComponent<Actor>());
+            elapsed=3.61f;Movie(0);yield return Shot(id+"Grad");
+            AssertRoom(voice.clip==script["graduate"].clip,"second cheer");
+            elapsed=4.44f;Movie(0);yield return Shot(id+"Door");
+            subTime=0;elapsed=5.81f;Movie(0);yield return Shot(id+"Run");
+            AssertRoom(!controlRoom&&!relayFeed&&System.Array.TrueForAll(robes,x=>!x.gameObject.activeSelf),"no pursuers");
+            AssertRoom(heroBody.position.z>6.4f&&heroBody.position.z<7.4f,"sprint off the threshold");
+            elapsed=RunEnd-.82f;Movie(0);yield return Shot(id+"Road");
+            AssertRoom(heroBody.position.z>12&&heroBody.position.z<13.5f,"reach the road");
+            if(e==1){
+                elapsed=RunEnd+1.35f;Movie(0);yield return Shot(id+"Phone");
+                elapsed=RunEnd+4.35f;Movie(0);yield return Shot(id+"Call");
+                AssertRoom(voice.clip==script["callWhere"+h].clip&&subtitle==script["callWhere"+h].line,"call");
+                AssertRoom(h==0||receiverHand&&receiverHand.gameObject.activeInHierarchy,"phone grip "+h);
+                foreach(float t in new[]{.96f,2.48f,4.03f,5.46f,6.82f}){
+                    subTime=0;elapsed=DispatchEnd+t;Movie(0);yield return Shot(id+"Police"+Mathf.RoundToInt(t*100));
+                }
+                elapsed=ArrestEnd+1.83f;Movie(0);yield return Shot(id+"Anchor");
+                AssertRoom(reporting&&world.name=="home"&&headline.text.Contains("검거"),"home bulletin");
+                elapsed=ArrestEnd+5.16f;Movie(0);yield return Shot(id+"Report");
+                AssertRoom(voice.clip==script["arrestReport"].clip&&reportWindow.gameObject.activeInHierarchy&&relayFeed.IsCreated(),"arrest news");
+                elapsed=ArrestEnd+9.48f;Movie(0);yield return Shot(id+"Van");
+            }else AssertRoom(SuccessLength==RunEnd,"short exit");
+            elapsed=SuccessLength+.1f;Movie(0);yield return Shot(id+"Result");
+            AssertRoom(r.phase=="result"&&!reporting&&!relay&&!transport,"end released");
+        }
+        foreach(float t in new[]{.5f,5f,17f,29f}){
+            var replay=new Run();replay.Choose(3);replay.Begin();LoadRun(replay);
+            r.Take(TapeName);r.Finish("현관");End();elapsed=t;Movie(0);
+            xrSkip=true;skip=.98f;Movie(.03f);xrSkip=false;
+            AssertRoom(r.phase=="result"&&!relayFeed&&!voice.isPlaying&&!filmMode&&!reporting,"skip finale");
+        }
+        Time.captureFramerate=prior;
+        Debug.Log("FINALE COMPLETE");
+    }
+    IEnumerator BookChecks(){
+        for(int i=0;i<2;i++){
+            var shelf=shelves[i];var book=readableBooks[i];
+            AssertRoom(shelf.GetComponentsInChildren<Prop>().Length==2&&shelf.label==""&&book.label=="책","one plain book "+i);
+            AssertRoom(shelf.GetComponentsInChildren<TextMesh>().Length==0,"unlettered spines "+i);
+            var pos=shelf.home+shelf.transform.forward*1.32f;
+            foreach(float dx in new[]{-.121f,.121f}){
+                var look=Quaternion.LookRotation(book.transform.position+shelf.transform.right*dx-pos-Vector3.up*1.59f).eulerAngles;
+                Place(pos,look.y,look.x);Physics.SyncTransforms();Walk(0,true);
+                AssertRoom(target==shelf&&panel=="","neighbouring spines inert "+i);
+            }
+            pickupTime=0;
+            Place(pos,shelf.transform.eulerAngles.y+180,12);Physics.SyncTransforms();Walk(0);
+            AssertRoom(target==book,"book target "+i);
+            yield return Shot("ShelfRoom"+i);
+            Walk(0,true);AssertRoom(panel=="books"&&shelfIndex==i,"open book "+i);
+            if(panel!="books")continue;
+            yield return Shot("Books"+i);CheckHitTargets("open pages");
+            if(i==0){
+                yield return PressPrints("0");AssertRoom(r.pagePieces==Run.TornPage,"non-neighbour rejected");
+                yield return PressPrints("1");
+                var restored=JsonUtility.FromJson<Run>(JsonUtility.ToJson(r));restored.UpgradeLocks();
+                AssertRoom(restored.pagePieces==r.pagePieces&&r.pagePieces!=Run.TornPage,"preserve tiles");
+                yield return PressPrints("9");
+                foreach(char n in "12543012541258"){
+                    yield return new WaitForSecondsRealtime(.144f);
+                    yield return PressPrints(n.ToString());
+                }
+                AssertRoom(r.PageRestored&&!r.Has(ShelfCode),"open the cage page");
+                yield return Shot("ReadBook0");CheckHitTargets("cage");
+                yield return PressPrints("2");AssertRoom(r.cageStep==0,"bird needs seed");
+                yield return PressPrints("01");yield return new WaitForSecondsRealtime(.59f);
+                yield return Shot("CageSeed");
+                yield return PressPrints("12");yield return new WaitForSecondsRealtime(.9f);
+                yield return Shot("CageFeather");yield return PressPrints("3");
+            }else{
+                yield return PressPrints("03");
+                AssertRoom(conflict==6&&r.riverState==0,"unsafe bank");yield return Shot("BankWarning");
+                yield return PressPrints("4");
+                foreach(string crossing in new[]{"13","3","03","13","23","3","13"}){
+                    yield return PressPrints(crossing);
+                    yield return new WaitForSecondsRealtime(.615f);
+                }
+                AssertRoom(r.riverState==15&&!r.Has(ShelfCode),"safe passage");
+                yield return Shot("ReadBook1");CheckHitTargets("moon mirrors");
+                yield return PressPrints("0123");yield return new WaitForSecondsRealtime(.21f);
+                yield return Shot("PrismTrail");
+                yield return PressPrints("67");AssertRoom(TraceMirrors()==511,"all eight facets");
+                yield return new WaitForSecondsRealtime(.31f);yield return Shot("MoonLit");
+                yield return new WaitForSecondsRealtime(.61f);
+            }
+            yield return new WaitForSecondsRealtime(.67f);yield return Shot("Secret"+i);
+            AssertRoom(r.Has(ShelfCode),"open secret "+i);
+            CheckHitTargets("prize "+i);Activate(controls[0],1);
+            AssertRoom(r.bag.Contains(shelfPrize[i]),"shelf item "+i);Show("");
+        }
+        var bookSave=JsonUtility.FromJson<Run>(JsonUtility.ToJson(r));
+        AssertRoom(bookSave.Has("shelf/0")&&bookSave.Has("shelf/1"),"books saved");
+        Debug.Log("POPUP BOOKS COMPLETE");
+    }
+    IEnumerator BatChecks(){
+        for(int h=0;h<4;h++){
+            var sample=new Run();sample.Choose(h);sample.Begin();LoadRun(sample);
+            Place(V(1.49f,0,8.75f),-90,5);
+            r.Take("야구방망이");two=true;Sync();yield return Shot("Joined"+h);
+            for(int j=0;j<2;j++){
+                if(h==0){CheckEasyContact(j);continue;}
+                var held=grips[j];var matrix=club.worldToLocalMatrix*held.localToWorldMatrix;
+                int contactCount=0;
+                foreach(var v in held.GetComponent<MeshFilter>().sharedMesh.vertices){
+                    var at=matrix.MultiplyPoint3x4(v);
+                    if(at.y>-.424f&&at.y<-.157f&&Mathf.Abs(new Vector2(at.x,at.z).magnitude-.016f)<.004f)contactCount++;
+                }
+                Debug.Log("SHAFT "+h+" "+j+" "+contactCount);
+                AssertRoom(contactCount>2,"both hands contact handle "+h+"/"+j);
+            }
+            strongSwing=true;swingAge=.17f;UpdateHands();
+            AssertRoom(Mathf.Abs(Vector3.Distance(handRig.position,offHand.position)-HandGap())<.001f,"joined swing "+h);
+            swingAge=1;two=false;
+        }
+        Debug.Log("BAT CONTACT COMPLETE");
+    }
+    IEnumerator CheckGallery(){
+        saved=new Run();saved.Choose(1);saved.Begin();
+        yield return Shot("GalleryTitle");
+        OpenGallery();yield return Shot("GalleryEmpty");
+        AssertRoom(history.films.Count==0&&panel=="endings","empty history");
+        string slot=Path.Combine("Logs","GalleryTest-"+System.Guid.NewGuid().ToString("N"));
+        Run Film(int h,string route,bool arrest=false,bool wreck=false){
+            var run=new Run();run.Choose(h);run.Begin();
+            if(arrest)run.Take(TapeName);
+            if(wreck)for(int i=0;i<15;i++)run.Mark("brokentest"+i);
+            if(route=="시간 초과")run.left=0;
+            run.Finish(route);return run;
+        }
+        var first=Film(1,"현관");
+        first.Save(slot);saved.Save(slot);
+        string progress=File.ReadAllText(slot);
+        history.Import(slot);
+        AssertRoom(history.films.Count==1&&!history.Record(saved)&&!history.Record(first,true),"backup imports only completed films");
+        history.Record(Film(2,"지하 운반문"));
+        history.Record(Film(1,"시간 초과"));
+        history.Record(Film(0,"현관",true,true));
+        history.Record(Film(3,"지하 운반문",true));
+        history.Record(Film(3,"현관",true));
+        history.Record(Film(3,"현관",true));
+        history.Write(slot+".gallery");
+        history=EndingHistory.Read(slot+".gallery");
+        AssertRoom(history.films.Count==6,"unique clips after reload");
+        yield return Shot("GalleryList");
+        galleryPage=1;yield return Shot("GalleryLast");
+        string snapshot=JsonUtility.ToJson(history);
+        foreach(var film in history.films){
+            ReplayEnding(film);
+            AssertRoom(replayingEnding&&panel==""&&r.phase=="end"&&r!=film&&SameFilm(r,film),"private replay");
+            bool failed=r.result=="시간 초과";
+            if(failed)AssertRoom(haze&&world.name=="house","replay mist");
+            elapsed=failed?7.7f:2f;Movie(0);
+            AssertRoom(!failed||shoreBuilt,"replay lake");
+            if(r.Demolition||HasRecording){
+                elapsed=(r.Demolition?DemolitionLength:ArrestEnd)+1;Movie(0);
+                AssertRoom(reporting,"replay report");
+            }
+            elapsed=FilmLength(r)+.1f;Movie(0);yield return null;
+            AssertRoom(panel=="endings"&&galleryPage==1&&r.phase=="menu"&&!replayingEnding&&!filmMode,"return to same page");
+        }
+        ReplayEnding(first);xrSkip=true;Movie(1.1f);xrSkip=false;
+        AssertRoom(panel=="endings"&&JsonUtility.ToJson(history)==snapshot&&File.ReadAllText(slot)==progress,"skip and keep state");
+        foreach(var suffix in new[]{"",".bak",".gallery"})File.Delete(slot+suffix);
+        Debug.Log("GALLERY CHECK COMPLETE");
     }
     IEnumerator CheckRoom(){
         cam.targetTexture=new RenderTexture(1056,594,24);
         canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=cam;canvas.planeDistance=.044f;
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-onlyGallery")>=0){
+            yield return CheckGallery();Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
+        }
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-onlyXRComfort")>=0){
+            var sample=new Run();sample.Choose(1);sample.Begin();LoadRun(sample);
+            yield return CheckXRComfort();
+            Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
+        }
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-onlyFinale")>=0){
+            TestRules();yield return FinaleChecks();yield return CheckDestruction();
+            Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
+        }
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-onlyGuide")>=0){
             yield return FurnitureAndEndings();Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
         }
@@ -848,13 +1129,30 @@ public partial class Spring {
             yield return CheckDestruction();Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
         }
         TestRules();
+        AssertRoom(Application.productName=="방탈출","new title");
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-onlyBooks")>=0){
+            yield return Shot("Title");
+            yield return BatChecks();yield return BookChecks();
+            Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
+        }
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-onlyPrints")>=0){
+            var sample=new Run();sample.Choose(0);sample.Begin();LoadRun(sample);
+            yield return DeviceChecks();Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
+        }
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-onlyLake")>=0){
+            yield return LakeChecks();Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
+        }
         yield return Shot("Title");
         Show("overwrite");yield return Shot("Overwrite");Show("");
         BeginNews();xrSkip=true;skip=.98f;Movie(.03f);xrSkip=false;
         AssertRoom(r.phase=="home"&&r.hero<0&&!viewer&&player.enabled&&subtitle=="화장실이나 가야겠다","skip opening");
         BeginNews();
         elapsed=.52f;Movie(0);yield return Shot("Wake");
+        AssertRoom(!cinemaSound.isPlaying,"no jingle before power on");
         elapsed=2.85f;Movie(0);yield return Shot("Remote");
+        AssertRoom(cinemaSound.isPlaying&&!voice.isPlaying&&subIndex==-1&&sounds["newsIntro"].length>NewsLead,"TV opening music");
+        elapsed=nextLine-.08f;Movie(0);
+        AssertRoom(subIndex==-1&&cinemaSound.isPlaying&&!voice.isPlaying,"music before bulletin");
         for(int i=0;i<6;i++){
             elapsed=nextLine+.01f;Movie(0);
             AssertRoom(r.phase=="news"&&subIndex==i&&voice.clip&&voice.clip==script["news"+i].clip&&headline.text==Headlines[i/2],"news "+i);
@@ -877,9 +1175,19 @@ public partial class Spring {
         elapsed=nextLine+.01f;Movie(0);yield return Shot("IntroGoal");
         AssertRoom(r.phase=="home"&&r.hero<0&&HomeObjective=="화장실로 가서 거울을 확인하기"&&subtitle=="화장실이나 가야겠다","intro objective");
         Place(r.pos,94,15);Walk(0,true);
-        AssertRoom(r.phase=="news"&&replayNews,"replay news from TV");
+        AssertRoom(r.phase=="news"&&replayNews&&cinemaSound.isPlaying&&!voice.isPlaying,"replay news with jingle");
         xrSkip=true;skip=.98f;Movie(.03f);xrSkip=false;
-        AssertRoom(r.phase=="home"&&player.enabled&&!viewer,"return from news");
+        AssertRoom(r.phase=="home"&&player.enabled&&!viewer&&!cinemaSound.isPlaying,"skip stops news jingle");
+        int oldMusic=cfg.bgm;cfg.bgm=0;
+        BeginNews(true);
+        AssertRoom(!cinemaSound.isPlaying,"muted news jingle");
+        elapsed=nextLine+.01f;Movie(0);
+        AssertRoom(voice.isPlaying&&subIndex==0,"music mute preserves anchor voice");
+        xrSkip=true;skip=.98f;Movie(.03f);xrSkip=false;cfg.bgm=oldMusic;
+        Debug.Log("NEWS MUSIC COMPLETE");
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-onlyNews")>=0){
+            Debug.Log("ROOM CHECK COMPLETE");Application.Quit();yield break;
+        }
         yield return Shot("Home");
         AssertRoom(settingsGear&&settingsGear.width>=64,"loaded settings gear");
         Intro(.7f);yield return Shot("IntroKeys");
@@ -1121,30 +1429,7 @@ public partial class Spring {
         Warp(13,3.1f,2.6f,-90);yield return Shot("Attic");
         Place(V(9.1f,3.1f,2.4f),92,7);yield return Shot("AtticReading");
         Place(V(10,3.1f,2.5f),195,12);yield return Shot("AtticDesk");
-        for(int i=0;i<2;i++){
-            var shelf=shelves[i];Place(shelf.home+shelf.transform.forward*1.32f,shelf.transform.eulerAngles.y+180,17);
-            Walk(0,true);AssertRoom(panel=="books","open bookshelf "+i);
-            if(panel!="books")continue;
-            yield return Shot("Books"+i);CheckHitTargets("book spines");
-            Activate(controls[0],1);yield return Shot("ReadBook"+i);CheckHitTargets("book page");
-            Activate(controls[1],1);yield return null;yield return null;
-            AssertRoom(r.shelfInput[i]=="0"&&!r.Has(ShelfCode),"wait for whole book order");
-            for(int j=1;j<4;j++){
-                Activate(controls[j],1);yield return null;yield return null;
-                Activate(controls[1],1);yield return null;yield return null;
-            }
-            AssertRoom(r.shelfInput[i]==""&&!r.Has(ShelfCode),"wrong book order reset");
-            foreach(char digit in shelfOrder[i]){
-                Activate(controls[digit-'0'],1);yield return null;yield return null;
-                Activate(controls[1],1);yield return null;yield return null;
-            }
-            yield return new WaitForSecondsRealtime(.4f);yield return Shot("Secret"+i);
-            AssertRoom(r.Has(ShelfCode),"open secret "+i);
-            CheckHitTargets("prize "+i);Activate(controls[5],1);
-            AssertRoom(r.bag.Contains(shelfPrize[i]),"shelf item "+i);Show("");
-        }
-        var bookSave=JsonUtility.FromJson<Run>(JsonUtility.ToJson(r));
-        AssertRoom(bookSave.Has("shelf/0")&&bookSave.Has("shelf/1"),"books saved");
+        yield return BookChecks();
         Place(V(11.19f,0,3.19f),0,65);yield return Shot("BlueDrop");
         Walk(0,true);AssertRoom(r.bag.Contains("배터리")&&!props["i배터리"].gameObject.activeSelf,"recover highlighted drop");
         pickupTime=0;
@@ -1162,9 +1447,10 @@ public partial class Spring {
         AssertRoom(eye.position.y<0&&haze&&world.name=="house","mist stays in basement");
         PathTest();
         yield return FurnitureAndEndings();
+        yield return BatChecks();
         yield return CheckDestruction();
         foreach(var spoken in script){
-            bool voiced=spoken.Key.StartsWith("powerWalk")||spoken.Key.StartsWith("protest")||spoken.Key.StartsWith("plea")||spoken.Key=="pier"||System.Array.IndexOf(Bulletin,spoken.Key)>=0||System.Array.IndexOf(HostLines,spoken.Key)>=0;
+            bool voiced=EndingVoice(spoken.Key)||spoken.Key.StartsWith("powerWalk")||spoken.Key.StartsWith("protest")||spoken.Key.StartsWith("plea")||spoken.Key=="pier"||System.Array.IndexOf(Bulletin,spoken.Key)>=0||System.Array.IndexOf(HostLines,spoken.Key)>=0;
             AssertRoom((spoken.Value.clip!=null)==voiced,"expected recorded dialogue "+spoken.Key);
         }
         for(int h=0;h<4;h++)for(int f=0;f<2;f++){
@@ -1188,10 +1474,10 @@ public partial class Spring {
             }else{
                 elapsed=2;Movie(0);if(h==0)yield return Shot("Promise");
                 elapsed=9;Movie(0);yield return Shot("End"+h+"-"+f);
-                elapsed=20;Movie(0);yield return Shot("Record"+h);
-                elapsed=25.6f;Movie(0);
-                AssertRoom(subtitle==script[new[]{"survey","film","van","verdict"}[h]].line,"evidence ending dialogue");
-                if(h==3)yield return Shot("Verdict");
+                if(h!=0){
+                    elapsed=ArrestEnd+6;Movie(0);
+                    AssertRoom(reporting&&subtitle==script["arrestReport"].line,"evidence bulletin");
+                }
             }
             elapsed=(f==1?FailureLength:SuccessLength)+.1f;Movie(0);
             AssertRoom(r.phase=="result"&&!filmMode&&!voice.isPlaying,"end");
@@ -1223,6 +1509,81 @@ public partial class Spring {
     IEnumerator CheckXRComfort(){
         // Exercise the same movement code without requiring a connected headset.
         Retry();cfg.ComfortDefaults();ResetXRMove();
+        // Physical swings use the local barrel path, independent of locomotion.
+        var gripSample=V(.18f,-.32f,.41f);
+        // Test a real OpenXR grip sweep. Rotating locally around Y changes
+        // controller forward, but leaves local up unchanged.
+        foreach(var direction in new[]{Vector3.right,Vector3.forward,Vector3.left,Vector3.up}){
+            var grip=Quaternion.FromToRotation(Vector3.forward,direction);
+            var frame=BatFrame(grip,0);
+            AssertRoom(Vector3.Dot(frame*Vector3.up,direction)>.9999f,"bat grip direction "+direction);
+        }
+        AssertRoom((BatFrame(Quaternion.identity,-15)*Vector3.up).y>.25f&&
+                   (BatFrame(Quaternion.identity,15)*Vector3.up).y<-.25f,"bat pitch adjustment");
+        bool SampleBat(float yaw,float dt=1f/90)=>BatMotion(gripSample,BatFrame(Quaternion.Euler(0,yaw,0),0)*Vector3.up,dt,out _,out _);
+        AssertRoom(!SampleBat(0)&&!SampleBat(0)&&!SampleBat(.1f),"no idle VR impact");
+        AssertRoom(!SampleBat(3)&&SampleBat(7),"wrist rotation drives VR bat");
+        AssertRoom(!SampleBat(94)&&!SampleBat(97,.15f),"reject XR jumps and long gaps");
+        ResetBatMotion();
+        AssertRoom(!SampleBat(45)&&!SampleBat(45),"no hit on XR resume");
+        foreach(int hz in new[]{72,90,120}){
+            ResetBatMotion();
+            float dt=1f/hz;
+            bool strike=false;
+            for(int i=0;i<hz/4;i++){
+                float seconds=(i-i%2)*dt;
+                strike|=BatMotion(gripSample+Vector3.left*seconds,Vector3.up,dt,out _,out _);
+            }
+            AssertRoom(strike&&motionWind,"free VR swing with duplicate poses "+hz);
+            ResetBatMotion();
+            for(int i=0;i<hz/3;i++)
+                AssertRoom(!BatMotion(gripSample+Vector3.left*(.003f*Mathf.Sin(i)),Vector3.up,dt,out _,out _),"VR hand jitter "+hz);
+        }
+        ResetBatMotion();
+        var divider=new Bounds(V(2,1.4f,5),V(4,2.8f,.11f));
+        var glass=new Bounds(V(2,1.5f,8),V(1,1.4f,0));
+        AssertRoom(WallHidesPane(divider,glass,V(2,1.6f,2)),"skip hidden pane");
+        AssertRoom(!WallHidesPane(divider,glass,V(2,1.6f,6)),"no occlusion within room");
+        AssertRoom(!WallHidesPane(divider,glass,V(5.4f,1.6f,2)),"preserve partial doorway reflection");
+        AssertRoom(!WallHidesPane(divider,glass,V(2,4.7f,2)),"preserve view over wall");
+        var legacy=new Options{comfortVersion=1,teleport=true,turn=0,left=true,vrSpeed=2,vrShade=0};
+        legacy.UpgradeComfort();
+        AssertRoom(!legacy.teleport&&legacy.turn==3&&legacy.moveRight&&legacy.left&&legacy.vrSpeed==0&&legacy.vrShade==2&&legacy.vrComfort,"migrate VR bindings");
+        var controlsVR=new Options{comfortVersion=3};
+        controlsVR.UpgradeComfort();
+        foreach(int angle in new[]{20,30,45}){
+            AssertRoom(controlsVR.SnapAngle==angle,"snap degree "+angle);controlsVR.CycleTurn();
+        }
+        foreach(int rate in new[]{60,90,120}){
+            AssertRoom(controlsVR.SnapAngle==0&&controlsVR.TurnRate==rate,"turn rate "+rate);controlsVR.CycleTurn();
+        }
+        AssertRoom(controlsVR.turn==6,"physical turn only");controlsVR.CycleTurn();
+        AssertRoom(controlsVR.SnapAngle==20,"snap after smooth");
+        var savedXR=new Options{comfortVersion=4,left=true,moveRight=false,batTilt=15};
+        savedXR.UpgradeComfort();
+        AssertRoom(savedXR.PreviewMove&&savedXR.left&&!savedXR.moveRight&&savedXR.batTilt==15,"holo upgrade preserves controls");
+        savedXR.CycleMove();savedXR.UpgradeComfort();
+        AssertRoom(!savedXR.PreviewMove&&!savedXR.teleport,"continuous preference persists");
+        savedXR.CycleMove();AssertRoom(savedXR.teleport&&!savedXR.PreviewMove,"step preference");
+        savedXR.CycleMove();AssertRoom(savedXR.PreviewMove,"back to preview");
+        var priorSettings=new Options{comfortVersion=2,teleport=true,turn=2,moveRight=false,button=false};
+        priorSettings.UpgradeComfort();
+        AssertRoom(priorSettings.vrComfort&&priorSettings.turn==3&&priorSettings.teleport&&!priorSettings.moveRight&&!priorSettings.button,"keep custom controls");
+        legacy.teleport=true;legacy.turn=1;legacy.moveRight=false;legacy.UpgradeComfort();
+        AssertRoom(legacy.teleport&&legacy.turn==1&&!legacy.moveRight,"keep explicit VR options");
+        cfg.left=false;cfg.single=false;
+        StickAxes(Vector2.up,Vector2.left,out var move,out var turn);
+        AssertRoom(move==Vector2.up&&turn==-1,"right stick walks, left turns");
+        cfg.left=true;
+        StickAxes(Vector2.left,Vector2.up,out move,out turn);
+        AssertRoom(move==Vector2.up&&turn==-1,"stick side independent of handedness");
+        cfg.moveRight=false;
+        StickAxes(Vector2.up,Vector2.right,out move,out turn);
+        AssertRoom(move==Vector2.up&&turn==1,"swap walking stick");
+        cfg.single=true;
+        StickAxes(new Vector2(.76f,.64f),Vector2.zero,out move,out turn);
+        AssertRoom(move.y>.6f&&turn>.7f,"diagonal single stick keeps moving");
+        cfg.single=false;cfg.left=false;cfg.ComfortDefaults();
         OptionsMenu();tab=4;yield return Shot("VRSettings");Show("");
         var priorMask=cam.cullingMask;filmMode=true;
         IsolateScreen(cam);
@@ -1235,8 +1596,45 @@ public partial class Spring {
             for(int i=0;i<count;i++)DriveXR(.01f,axis,turn,false);
         }
         Frames(Vector2.up);
-        AssertRoom(body.position==start,"VR neutral input after menu");
+        AssertRoom(body.position==start&&!scouting,"VR neutral input after menu");
         Frames(Vector2.zero);
+        var depart=eye.position;
+        Frames(Vector2.up,0,105);
+        AssertRoom(scouting&&scoutAvatar.gameObject.activeInHierarchy&&scout.transform.position.x>start.x+.97f,"avatar walks first");
+        AssertRoom(body.position==start&&r.pos==start&&eye.position==depart&&edgeGoal==0,"preview does not translate view");
+        Frames(Vector2.zero,0,2);Frames(Vector2.up,0,4);
+        AssertRoom(scouting&&blinkTime==0,"one dropped input cannot commit");
+        var destination=scout.transform.position;
+        for(int i=0;i<40;i++){
+            var old=eye.position;
+            DriveXR(.01f,Vector2.zero,0,false);
+            AssertRoom((eye.position-old).sqrMagnitude<.000001f||BlinkAlpha>.99f,"holo move only in blackout");
+        }
+        AssertRoom(!HoloActive&&Vector3.Distance(body.position,destination)<.01f&&r.pos==body.position,"holo arrival "+body.position+" expected "+destination);
+        Place(start,90);Physics.SyncTransforms();ResetXRMove();Frames(Vector2.zero);
+        Frames(Vector2.up);ResetXRMove();Frames(Vector2.zero);
+        AssertRoom(!scouting&&!scout.gameObject.activeSelf&&body.position==start,"preview cancellation");
+        cfg.turn=6;Frames(Vector2.zero,1,80);
+        AssertRoom(Mathf.Abs(r.yaw-90)<.01f&&BlinkAlpha==0,"no software turn");
+        cfg.turn=3;cfg.holoport=false;
+        Frames(Vector2.zero);
+        for(int frame=0;frame<90;frame++){
+            var old=body.position;
+            DriveXR(1f/90,Vector2.up,0,false);
+            float step=body.position.x-old.x;
+            AssertRoom(BlinkAlpha==0&&step>.0001f&&step<.015f,"smooth VR hold "+frame);
+        }
+        AssertRoom(Mathf.Abs(body.position.x-start.x-.97f)<.02f,"one second held move");
+        var released=body.position;
+        eye.localRotation=Quaternion.Euler(0,65,0);
+        Frames(Vector2.up,0,6);
+        AssertRoom(Mathf.Abs(body.position.z-released.z)<.001f,"looking sideways preserves walking direction");
+        eye.localRotation=Quaternion.identity;
+        released=body.position;
+        Frames(Vector2.zero);
+        AssertRoom(body.position==released,"immediate stop at neutral");
+        Place(start,90);Physics.SyncTransforms();ResetXRMove();Frames(Vector2.zero);
+        cfg.teleport=true;cfg.turn=0;
         Frames(Vector2.up,0,6);
         AssertRoom(body.position==start&&BlinkAlpha>0,"VR fade before step");
         Frames(Vector2.up,0,3);
@@ -1257,18 +1655,33 @@ public partial class Spring {
         AssertRoom(duck==1&&Mathf.Abs(eye.position.y-view.y+.7f)<.001f,"VR blink crouch");
         DriveXR(.01f,Vector2.zero,0,true);Frames(Vector2.zero);
         AssertRoom(duck==0&&(eye.position-view).magnitude<.001f,"VR stand");
-        cfg.teleport=false;cfg.turn=2;
+        cfg.teleport=false;cfg.SetComfort(false);
         Frames(Vector2.up*.15f,.13f);
         AssertRoom(body.position==landed&&Mathf.Abs(r.yaw-120)<.01f,"VR stick dead zone");
         Frames(Vector2.zero,1);AssertRoom(edgeGoal>.99f&&r.yaw>130,"VR smooth turn shade");
         Frames(Vector2.zero);AssertRoom(edgeGoal==0,"VR clear at rest");
         var beforeMove=body.position;
         Frames(Vector2.up,0,20);
-        AssertRoom(Mathf.Abs((body.position-beforeMove).magnitude-.25f)<.025f,"VR smooth walk speed");
-        cfg.ComfortDefaults();
+        AssertRoom(Mathf.Abs((body.position-beforeMove).magnitude-.255f)<.015f,"VR smooth walk speed");
+        cfg.ComfortDefaults();cfg.teleport=true;cfg.turn=0;ResetXRMove();Frames(Vector2.zero);
         Place(V(1.6f,0,.66f),180);Physics.SyncTransforms();
         Frames(Vector2.up);AssertRoom(body.position.z>.1f,"VR closed front door");
+        cfg.teleport=false;cfg.holoport=true;ResetXRMove();Frames(Vector2.zero);
+        Frames(Vector2.up,0,160);Frames(Vector2.zero,0,35);
+        AssertRoom(body.position.z>.1f,"preview respects locked door");
         r.Mark("stairs");MoveDoors(1);
+        Place(V(12.83f,0,9),90);Physics.SyncTransforms();ResetXRMove();Frames(Vector2.zero);
+        Frames(Vector2.up,0,240);Frames(Vector2.zero,0,36);
+        AssertRoom(Mathf.Abs(body.position.y+1.4f)<.02f,"holo upper flight "+body.position);
+        cfg.holoport=false;
+        Place(V(12.91f,0,9),90);Physics.SyncTransforms();ResetXRMove();Frames(Vector2.zero);
+        for(int i=0;i<55;i++){
+            float height=body.position.y;
+            DriveXR(.01f,Vector2.up,0,false);
+            AssertRoom(Mathf.Abs(height-body.position.y)<.001f||BlinkAlpha>.99f,"stairs hidden during height change");
+        }
+        AssertRoom(Mathf.Abs(body.position.y+1.4f)<.02f,"continuous VR stairs reach landing");
+        cfg.teleport=true;ResetXRMove();
         Place(V(12.83f,0,9),90);Physics.SyncTransforms();Frames(Vector2.zero);Frames(Vector2.up);
         AssertRoom(Mathf.Abs(body.position.y+1.4f)<.02f,"VR upper flight");
         Place(V(15.27f,-1.4f,10.9f),-90);Physics.SyncTransforms();Frames(Vector2.zero);Frames(Vector2.up);
@@ -1283,6 +1696,33 @@ public partial class Spring {
         SetXRMask(1,0);yield return Shot("VRBlink");
         SetXRMask(0,0);yield return Shot("VRRest");
         AssertRoom(!comfortScreen.enabled,"VR clear screen");
+        AssertRoom(!ValidXRPose(Vector3.zero,new Quaternion(0,0,0,0))&&
+            !ValidXRPose(V(float.NaN,0,0),Quaternion.identity),"reject invalid tracking samples");
+        SetOrigin(Vector3.up*1.59f,true);
+        var facing=Quaternion.Euler(3,22,0);
+        SetHeadPose(head,facing);
+        var previous=eye.position;
+        for(int step=1;step<=360;step++){
+            var look=Quaternion.Euler(3+32*Mathf.Sin(step*Mathf.Deg2Rad),22+step,0);
+            AssertRoom(!JumpedXR(head,look),"continuous head turn across yaw wrap");
+            SetHeadPose(head,look);
+            AssertRoom((eye.position-previous).sqrMagnitude<.000001f&&
+                Quaternion.Angle(eye.localRotation,look)<.1f,"head turn without drift or filter delay");
+        }
+        for(int i=0;i<10;i++)NextViewport(.01f,1.2f);
+        AssertRoom(viewport==1,"ignore GPU spikes");
+        for(int i=0;i<500;i++)NextViewport(.01f,1.2f);
+        AssertRoom(viewport==.8f,"limit adaptive viewport reduction");
+        for(int i=0;i<100;i++)NextViewport(.01f,.5f);
+        AssertRoom(viewport==.8f,"avoid viewport oscillation");
+        for(int i=0;i<3000;i++)NextViewport(.01f,.5f);
+        AssertRoom(viewport==1,"restore viewport with sustained headroom");
+        var rebased=head+V(2,-1.2f,.85f);
+        AssertRoom(JumpedXR(rebased,facing)&&!JumpedXR(head+V(.01f,0,0),facing),"distinguish tracking discontinuity");
+        ResumeXR(rebased,facing);
+        AssertRoom((eye.position-previous).sqrMagnitude<.000001f&&waitNeutral,"no room jump after tracking resumes");
+        SetHeadPose(rebased+V(.03f,0,0),facing);
+        AssertRoom(Mathf.Abs(Vector3.Distance(previous,eye.position)-.03f)<.0001f,"one to one head translation");
         Debug.Log("VR COMFORT CHECK COMPLETE");
     }
 }

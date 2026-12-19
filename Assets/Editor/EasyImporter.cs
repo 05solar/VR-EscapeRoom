@@ -18,7 +18,7 @@ public static class EasyImporter {
  public static void Ensure(){
     if(!File.Exists(Prefab)||File.GetLastWriteTimeUtc("Characters/Easy/Easy.skin")>File.GetLastWriteTimeUtc(Prefab))Import();
  }
- [MenuItem("Last Spring/Import Easy outfit")]
+ [MenuItem("방탈출/Import Easy outfit")]
  public static void Import(){
     if(!AssetDatabase.IsValidFolder("Assets/Easy"))AssetDatabase.CreateFolder("Assets","Easy");
     using var f=new BinaryReader(File.OpenRead("Characters/Easy/Easy.skin"));

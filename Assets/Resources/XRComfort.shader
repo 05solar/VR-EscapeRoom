@@ -25,7 +25,7 @@
  fixed4 frag(Output i):SV_Target{
     // View-space angles stay consistent with asymmetric stereo projections.
     float radius=length(i.view.xy)/max(.001,abs(i.view.z));
-    float edge=smoothstep(lerp(.69,.39,_Shade),1.03,radius);
+    float edge=smoothstep(lerp(.68,.34,_Shade),lerp(1.05,.78,_Shade),radius);
     return float4(.004,.008,.012,lerp(edge*_Shade,1,_Blackout));
  }
  ENDCG

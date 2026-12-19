@@ -1,15 +1,10 @@
 using UnityEngine;
 public partial class Spring {
-    BoneWeight VillainWeight(Vector3 v,int role){
-        float y=v.y,x=Mathf.Abs(v.x);
+    // The source scans have single triangles spanning coat, arm and hand.
+    // Only the fitted sleeves and gloves should receive arm weights.
+    BoneWeight VillainWeight(Vector3 v){
+        float y=v.y;
         int j=v.x<0?0:3;
-        if(y>.805f)return Blend(2,4,Ease(.826f,.895f,y));
-        float sleeve=(role==-3?.137f:.12f)-.018f*Ease(.55f,.76f,y);
-        if(x>sleeve&&y>.39f&&y<.806f){
-            if(y<.56f)return Blend(7+j,6+j,Ease(.478f,.55f,y));
-            if(y<.7f)return Blend(6+j,5+j,Ease(.60f,.67f,y));
-            return Blend(5+j,2,Ease(.71f,.80f,y));
-        }
         if(y>.54f)return Blend(1,2,Ease(.545f,.7f,y));
         if(y>.405f)return Blend(0,1,Ease(.462f,.55f,y));
         if(y>.225f)return Blend(11+j,0,Ease(.225f,.405f,y));
@@ -86,12 +81,41 @@ public partial class Spring {
         },a,bind,Torso));
         foreach(int side in new[]{-1,1}){
             int joint=side<0?5:8;
-            Wear(Tailor("Cuff"+id+"/"+side,48,26,(u,t)=>{
+            var arm=a.bone[joint];
+            var elbow=a.bone[joint+1];
+            var wrist=a.bone[joint+2];
+            Vector3 Rest(Transform bone)=>a.transform.InverseTransformPoint(bone.position)/a.height;
+            var top=Rest(arm);var mid=Rest(elbow);var end=Rest(wrist);
+            // Turn the hem in over the wrist. Close the shoulder dome so the
+            // mantle can slide off the cap when the actor raises either arm.
+            Wear(Tailor("Cuff"+id+"_"+side,48,40,(u,t)=>{
                 float angle=(u-.5f)*2*Mathf.PI;
-                float radius=.051f+.023f*(1-Ease(0,.49f,t))+.006f*t+.004f*Mathf.Sin(9*angle+t*3)-.033f*Ease(.81f,1,t);
-                return V(side*(.151f-.039f*t)+radius*Mathf.Sin(angle),.485f+.283f*t,
-                    .018f-.048f*t+radius*Mathf.Cos(angle));
-            },a,bind,p=>Blend(joint+1,joint,Ease(.573f,.664f,p.y))));
+                float f=Mathf.InverseLerp(.075f,.85f,t);
+                float flex=Ease(.33f,.6f,f);
+                var center=Vector3.Lerp(end,mid,Mathf.Min(1,2*f));
+                if(f>.5f)center=Vector3.Lerp(mid,top,2*f-1);
+                float radius=.046f+.013f*(1-Ease(0,.43f,f))+.008f*flex;
+                radius+=.0031f*Mathf.Sin(9*angle+t*3)+.0017f*Mathf.Cos(37*t+3*angle);
+                if(t<.075f){
+                    float hem=t/.075f;
+                    radius=Mathf.Lerp(.017f,radius,hem);
+                    center.y+=.018f*(1-hem);
+                }else if(t>.85f){
+                    float cap=(t-.85f)*Mathf.PI/.3f;
+                    radius*=Mathf.Cos(cap);center.y+=.044f*Mathf.Sin(cap);
+                }
+                return center+V(radius*Mathf.Sin(angle),0,radius*Mathf.Cos(angle));
+            },a,bind,p=>Blend(joint+1,joint,Ease(mid.y-.039f,mid.y+.039f,p.y))));
+            var lining=Ball(wrist,0,.024f,0,.088f,.128f,.09f,Black);
+            lining.GetComponent<Renderer>().sharedMaterial=Costume(0);
+            var fist=Art(wrist,"closed-fist-hand",Vector3.zero,V(.105f,.138f,.094f));
+            // The knuckles on this scan sit forward of the wrist opening.
+            var align=Quaternion.FromToRotation(Vector3.down,wrist.localPosition);
+            fist.localRotation=align*Quaternion.Euler(162,0,0);
+            fist.localPosition=fist.localRotation*V(-.003f,-.017f,.026f);
+            if(side<0)fist.localScale=Vector3.Scale(fist.localScale,V(-1,1,1));
+            fist.GetComponent<Renderer>().sharedMaterial=Costume(0);
+            a.hands[side<0?0:1]=fist;
         }
         var head=Node(a.bone[4],V(0,.052f,.009f)*a.height);
         head.name="Hood and mask";head.localScale=Vector3.one*a.height;
@@ -136,10 +160,26 @@ public partial class Spring {
         var arm=a.bone[index];var fore=a.bone[index+1];var wrist=a.bone[index+2];
         var delta=Vector3.Lerp(wrist.position,destination,amount)-arm.position;
         float l1=Vector3.Distance(fore.position,arm.position),l2=Vector3.Distance(wrist.position,fore.position);
-        float d=Mathf.Clamp(delta.magnitude,Mathf.Abs(l1-l2)+.002f,l1+l2-.002f);
+        float minReach=Mathf.Abs(l1-l2)+.002f;
+        if(a.role<0)minReach=Mathf.Max(minReach,.34f*(l1+l2));
+        float d=Mathf.Clamp(delta.magnitude,minReach,l1+l2-.002f);
         float x=(d*d+l1*l1-l2*l2)/(2*d);
         var axis=delta.normalized;
-        var elbow=axis*x+Vector3.ProjectOnPlane(pole,axis).normalized*Mathf.Sqrt(Mathf.Max(0,l1*l1-x*x));
+        var bend=Vector3.ProjectOnPlane(pole,axis).normalized;
+        var elbow=axis*x+bend*Mathf.Sqrt(Mathf.Max(0,l1*l1-x*x));
+        if(a.role<0&&bend.sqrMagnitude>.5f){
+            // Both sleeve halves share the elbow hinge. Independent shortest
+            // rotations can otherwise twist one ring 180 degrees at full lift.
+            var hinge=Vector3.Cross(axis,bend);
+            Quaternion SleeveRotation(Vector3 direction,Vector3 restOffset){
+                var basis=Quaternion.LookRotation(Vector3.Cross(hinge,-direction),-direction);
+                var bindAxis=Quaternion.LookRotation(Vector3.Cross(Vector3.right,-restOffset),-restOffset);
+                return basis*Quaternion.Inverse(bindAxis);
+            }
+            arm.rotation=SleeveRotation(elbow,fore.localPosition);
+            fore.rotation=SleeveRotation(axis*d-elbow,wrist.localPosition);
+            return;
+        }
         arm.rotation=Quaternion.FromToRotation(fore.position-arm.position,elbow)*arm.rotation;
         fore.rotation=Quaternion.FromToRotation(wrist.position-fore.position,arm.position+axis*d-fore.position)*fore.rotation;
     }

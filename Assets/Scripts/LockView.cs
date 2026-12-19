@@ -13,13 +13,10 @@ public partial class Spring {
         public Transform pivot;
         public BoxCollider hit;
         public Action<int> turn;
-        public int wheel;
+        public bool reverse;
         public Vector3 rest;
     }
     readonly List<Control> controls=new List<Control>();
-    readonly Transform[] barrels=new Transform[7];
-    readonly float[] angles=new float[7];
-    readonly int[] notches=new int[7];
     float releasedAt=-20,rejectedAt=-20,pressedAt=-20;
     Control pressed;
     bool rebuild;
@@ -31,12 +28,13 @@ public partial class Spring {
     bool IsDetail=>panel=="deck"||panel=="evidence"||panel=="books"||panel=="puzzle"||panel=="heat"||panel=="lift"||panel=="key";
     void DisposeDetail(){
         if(mechanism){mechanism.gameObject.SetActive(false);Destroy(mechanism.gameObject);}
+        lakeView=null;
         lever=spilledWax=waxSpindle=null;
         mechanism=null;shackle=caseBody=keyTurn=waxModel=inserting=rewardModel=null;meter=null;
-        controls.Clear();pressed=null;Array.Clear(barrels,0,barrels.Length);
+        controls.Clear();pressed=null;motionCues.Clear();illustrated=false;
     }
     void ResetDetail(){
-        DisposeDetail();rebuild=true;releasedAt=rejectedAt=-20;playbackIndex=-1;
+        DisposeDetail();selectedPiece=-1;cardMismatch=-1;rebuild=true;releasedAt=rejectedAt=-20;playbackIndex=litActor=pouredFrom=-1;
     }
     Material Finish(string col){
         if(!metalFinish.TryGetValue(col,out var m)){
@@ -85,9 +83,9 @@ public partial class Spring {
         var ink=Ink(t,label,x,y,z,height,color);ink.transform.localRotation=Quaternion.identity;
         return ink;
     }
-    void Touch(Transform obj,float width,float height,float z,Action<int> action,int wheel=-1){
+    void Touch(Transform obj,float width,float height,float z,Action<int> action,bool reverse=false){
         var b=obj.gameObject.AddComponent<BoxCollider>();b.isTrigger=true;b.size=V(width,height,.06f);b.center=V(0,0,z);
-        controls.Add(new Control{hit=b,pivot=obj,rest=obj.localPosition,turn=action,wheel=wheel});
+        controls.Add(new Control{hit=b,pivot=obj,rest=obj.localPosition,turn=action,reverse=reverse});
     }
     Transform Keycap(Transform t,float x,float y,float w,string text,Action action,bool active=false,float z=-.27f){
         var button=Node(t,V(x,y,z));
@@ -116,14 +114,10 @@ public partial class Spring {
     // Use the same castings on the drawer and in the inspection camera.
     Transform LockCasting(Transform t,int p,float w,float y){
         string shell=p==1?Brass:p==4?"246869":p==5?"872f2a":p==6?"40526a":p==7?"a76223":"d6ba85";
-        float radius=p==4?.61f:p==9?.38f:p==5?.22f:p==6?.05f:.13f;
+        float radius=p==4?.61f:p==5?.22f:p==6?.05f:.13f;
         if(p==4){
             Pin(t,0,y+.04f,.05f,1.945f,.41f,Chrome);
             Pin(t,0,y+.04f,-.032f,1.865f,.32f,shell);
-        }
-        if(p==9)foreach(int side in new[]{-1,1}){
-            Pin(t,.91f*side,y,.015f,1.415f,.399f,Aged);
-            Pin(t,.91f*side,y,-.047f,1.284f,.301f,Brass);
         }
         if(p==5||p==6||p==7)foreach(float side in new[]{-1,1}){
             float x=(w*.5f-(p==6?.08f:.028f))*side;
@@ -138,7 +132,7 @@ public partial class Spring {
         }
         Plate(t,0,y,0,w,1.47f,.39f,shell,radius);
         Plate(t,0,y,-.195f,w-.09f,1.365f,.048f,p==4||p==6?Chrome:Aged,radius*.84f);
-        Plate(t,0,y,-.221f,w-.14f,1.315f,.039f,p==9?"392131":Iron,radius*.78f);
+        Plate(t,0,y,-.221f,w-.14f,1.315f,.039f,Iron,radius*.78f);
         var hinge=Node(t,V(.56f,.015f,0));
         var arc=Node(hinge,V(-.56f,0,0));
         if(p==6||p==7){
@@ -147,9 +141,8 @@ public partial class Spring {
             Plate(arc,0,h,0,1.32f,.233f,.21f,p==7?Iron:Chrome,.089f);
             if(p==7)Plate(arc,0,h,-.107f,.89f,.112f,.043f,Brass);
         }else{
-            var loop=Machined(arc,Bow(),Vector3.zero,p==5||p==9?Brass:Chrome);
+            var loop=Machined(arc,Bow(),Vector3.zero,p==5?Brass:Chrome);
             loop.localScale=V(1,p==4?.81f:p==5?1.13f:1,1);
-            if(p==9)Pin(arc,0,.924f,0,.315f,.105f,Brass);
         }
         foreach(float x in new[]{-.56f,.56f}){
             var collar=Rod(t,x,.248f,0,.256f,.075f,Aged);collar.GetComponent<Renderer>().sharedMaterial=Finish(Aged);
@@ -172,78 +165,24 @@ public partial class Spring {
             Plate(t,u,v,-.264f,.048f,.01f,.006f,Carbon).localEulerAngles=V(0,0,33*s*k);
         }
     }
-    string Legend(int p,int v){
-        if(p==5)return new[]{"□","△","○"}[v];
-        return Run.Symbols[p]==null?v.ToString():Run.Symbols[p][v];
-    }
-    void Wheel(int index,float x,float y,float width){
-        int p=puzzle,total=Run.Symbols[p]==null?10:9;
-        var frame=Node(caseBody,V(x,y,-.254f));
-        Plate(frame,0,0,0,width+.018f,.79f,.067f,Carbon);
-        var axis=barrels[index]=Node(frame,V(0,0,.003f));
-        int value=r.digits[p][index]-48;
-        notches[index]=value;angles[index]=-360f*value/total;
-        for(int n=0;n<total;n++){
-            var tile=Node(axis,Vector3.zero);
-            tile.localEulerAngles=V(360f*n/total,0,0);
-            float h=.755f*Mathf.Tan(Mathf.PI/total);
-            Plate(tile,0,0,-.365f,width-.018f,h-.006f,.027f,"46494a",.012f);
-            Stamp(tile,Legend(p,n%(total==10?10:3)),0,-.012f,-.383f,total==10?.212f:width<.5f?.126f:.154f,Enamel);
-        }
-        foreach(float side in new[]{-1,1}){
-            Plate(frame,0,side*.323f,-.316f,width+.01f,.125f,.078f,Aged,.02f);
-            for(int m=-2;m<=2;m++)Plate(frame,m*width*.156f,.323f*side,-.36f,.017f,.086f,.014f,Brass);
-        }
-        Touch(frame,width,.77f,-.405f,k=>DialInput(index,k),index);
-    }
-    void Dials(){
-        int p=puzzle;bool pad=p!=2&&p!=11&&p!=3;
-        int count=r.digits[p].Length;
-        float gap=count==7?.451f:count==5?.489f:count==4?.516f:Run.Symbols[p]==null?.528f:.69f;
-        float mid=pad?-.491f:0;
-        float width=gap*count+(pad?.55f:.89f);
-        if(p==2)ClockHousing(caseBody);
-        else if(p==3)SafeHousing(caseBody);
-        else Case(caseBody,width,pad?1.47f:1.99f,mid,pad);
-        for(int i=0;i<count;i++){
-            float x=(i-(count-1)*.5f)*gap;
-            if(p==2)x+=i<2?-.105f:.105f;
-            if(p==11)x+=i<3?-.159f:.124f;
-            Wheel(i,x,mid+.1f,gap-.056f);
-        }
-        if(p==2)Stamp(caseBody,":",0,.11f,-.44f,.27f,Brass);
-        if(p==11){Stamp(caseBody,"FM  ·  MHz",-.99f,.68f,-.27f,.2f,Enamel);Stamp(caseBody,"24 H",.82f,.68f,-.27f,.2f,Enamel);}
-        Keycap(caseBody,0,mid-.47f,1.07f,p==2?"종":p==11?"▶":p==9?"꽂기":"열기",Submit);
-    }
-    static int LinkDirection(int p)=>p==5||p==9?1:p==6||p==7?-1:0;
-    void DialInput(int i,int delta){
-        int p=puzzle;if(r.Done(p))return;
-        var digits=r.digits[p].ToCharArray();int count=Run.Symbols[p]==null?10:3;
-        void Turn(int index,int by){
-            notches[index]+=by;
-            digits[index]=(char)('0'+(digits[index]-'0'+count+by)%count);
-        }
-        Turn(i,delta);
-        if(i+1<digits.Length&&LinkDirection(p)!=0)Turn(i+1,delta*LinkDirection(p));
-        r.digits[p]=new string(digits);Fx("dial");
-        if(r.digits[p]==Run.Answer[p])Submit();
-    }
     void Submit(){
         if(r.Done(puzzle))return;
         if(r.Solve(puzzle)){
             ClickOpen();
             if(puzzle==3&&r.bag.Contains(Run.Rewards[3]))NotifyPickup(Run.Rewards[3]);
-            if(puzzle==8)playbackIndex=-1;
+            if(puzzle==8)playbackIndex=litActor=pouredFrom=-1;
             if(puzzle==11){PlayRadioMemo();NotifyPickup(Run.Rewards[11]);}
             Sync();
         }else{
             Reject();
-            if(puzzle==8)r.digits[8]="";
+            if(puzzle==8||puzzle==3)r.digits[puzzle]="";
         }
     }
-    void ClickOpen(){releasedAt=Time.unscaledTime;Fx("snap");StartCoroutine(LatchSound());}
-    System.Collections.IEnumerator LatchSound(){
-        yield return new WaitForSecondsRealtime(.123f);Fx("clack");
+    void ClickOpen(){
+        releasedAt=Time.unscaledTime;
+        // Automatic rewards share the release cue. Doors and the lift play their own mechanism.
+        if(panel=="key"||panel=="lift")return;
+        PuzzleFx(puzzle==9?"door":"snap",latch:true);
     }
-    void Reject(){rejectedAt=Time.unscaledTime;Fx("reject");}
+    void Reject(){rejectedAt=Time.unscaledTime;if(!vr)PuzzleFx("reject",.89f,true);}
 }

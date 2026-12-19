@@ -17,6 +17,9 @@
 *_BackUpThisFolder_ButDontShipItWithYourGame/
 *_BurstDebugInformation_DoNotShip/
 
+# Standalone cutscene exports
+/엔딩 영상/**/*.mp4
+
 # Local tools and editor files
 __pycache__/
 *.py[cod]

@@ -11,10 +11,10 @@ using System.Linq;
 
 public static class BuildRoom {
  const string Path="Assets/LastSpring.unity";
- [MenuItem("Last Spring/Setup")]
+ [MenuItem("방탈출/Setup")]
  public static void Setup(){
     PlayerSettings.companyName="Studio 946";
-    PlayerSettings.productName="마지막 태엽";
+    PlayerSettings.productName="방탈출";
     PlayerSettings.defaultScreenWidth=1600;
     PlayerSettings.defaultScreenHeight=900;
     PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
@@ -34,6 +34,7 @@ public static class BuildRoom {
     typeof(FeatureHelpers).Assembly.GetType("UnityEditor.XR.OpenXR.OpenXRPackageSettings").GetMethod("GetOrCreateInstance").Invoke(null,null);
     FeatureHelpers.RefreshFeatures(group);
     var xr=OpenXRSettings.GetSettingsForBuildTargetGroup(group);
+    xr.latencyOptimization=OpenXRSettings.LatencyOptimization.PrioritizeInputPolling;
     foreach(var f in xr.GetFeatures()) {
        if(new[]{"OculusTouchControllerProfile","ValveIndexControllerProfile","HTCViveControllerProfile","MicrosoftMotionControllerProfile","KHRSimpleControllerProfile"}.Contains(f.GetType().Name)){
           f.enabled=true; Debug.Log("Controller "+f.name); EditorUtility.SetDirty(f);
@@ -42,7 +43,7 @@ public static class BuildRoom {
     foreach(var a in new UnityEngine.Object[]{xr,g,m,per})EditorUtility.SetDirty(a);
     AssetDatabase.SaveAssets();
  }
- [MenuItem("Last Spring/Build Windows")]
+ [MenuItem("방탈출/Build Windows")]
  public static void Build(){
    EasyImporter.Ensure();
    string folder=Environment.GetCommandLineArgs().Contains("-checkBuild")?"Logs/CheckBuild":"Play";

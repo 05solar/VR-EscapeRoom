@@ -86,7 +86,7 @@ public partial class Spring {
     void SkipHint(float progress){
         var extra=HudMargin;
         float right=1560+extra.x,bottom=878+extra.y;
-        Label(vr?"보조 버튼을 길게 눌러 건너뛰기":SkipPrompt,right-460,bottom-45,460,45,22,"ffffff",outline:true);
+        Label(vr?BackKey+" 버튼을 길게 눌러 건너뛰기":SkipPrompt,right-460,bottom-45,460,45,22,"ffffff",outline:true);
         texts[tn-1].alignment=TextAnchor.MiddleRight;
         if(progress>0)Box(right-230,bottom,230*Mathf.Clamp01(progress),3);
     }
@@ -105,6 +105,7 @@ public partial class Spring {
         }
         if(vr&&filmMode)Box(0,0,1600,900,"ffffff",1,filmRT);
         if(panel=="settings"||panel=="discard")Settings();
+        else if(panel=="endings")Gallery();
         else if(panel=="overwrite"){
             Card("새 게임");Center("게임을 새로 시작하면 기존 저장 기록을 덮어 씁니다.",348);
             Btn("취소",490,538,285,60,()=>Show(""));Btn("새로 시작",820,538,285,60,()=>BeginNews());
@@ -135,19 +136,29 @@ public partial class Spring {
                         top=Mathf.Min(top,edge);bottom=Mathf.Max(bottom,edge);
                     }
                     y=top>101?top-48:Mathf.Min(805,bottom+50);
-                }else if(target.id.StartsWith("i")||target is MealProp)y=y<126?y+103:y-87;
+                }else if(IsShelfBook(target)||target.id.StartsWith("i")||target is MealProp)y=y<126?y+103:y-87;
                 Label(target.label,x-185,y-36,370,35,22,"ffffff",true,outline:true);
                 Label(cfg.use.ToString(),x-170,y,340,31,19,"ffffff",true,outline:true);
             }
         }else SkipHint(skip);
-        if(r.phase=="end"&&PitchEnding&&elapsed>=16.52f&&elapsed<17.416f)
-            Label("REC    017",83,63,232,55,26,"ff5544",true,outline:true);
         if(subTime>0&&(!Menu||r.phase=="menu"&&panel==""||panel=="puzzle"&&puzzle==11&&r.Done(11))&&subtitle!=""){
             if(spokenSubtitle||!Free&&!Menu)Label(subtitle,70,Free?728:753,1460,74,29,"ffffff",true,outline:true);
             else Label(subtitle,110,ShowPickupNotice&&panel==""?623:729,1380,80,27,"ffffff",true,outline:true);
         }
-        if(ShowPickupNotice)PickupNotice();
-        if(vr&&Menu&&panel!="bathFilm"&&panel!="bath"&&panel!="meal")Box(pointer.x-3,pointer.y-3,6,6,"ffffff");
+        if(ShowPickupNotice&&!scouting)PickupNotice();
+        if(vr&&scouting){
+            float meters=Vector3.Distance(body.position,scout.transform.position);
+            Label($"스틱 놓기  ·  {meters:0.0} m 이동      {BackKey}  취소",284,695,1032,52,22,"ffffff",true,outline:true);
+        }
+        if(vr&&tracked&&!controllersReady)Label("컨트롤러 추적 대기 중   ·   손을 앞으로 뻗고 버튼을 누르세요",245,790,1110,55,23,"ffffff",true,outline:true);
+        if(vr&&controllersReady&&Menu&&panel!="bathFilm"&&panel!="meal"&&panel!="screening"){
+            string buttons=ActionKey+" 선택";
+            if(panel!=""&&panel!="overwrite")buttons+="    "+BackKey+" 닫기";
+            if(IsDetail&&!SingleXR&&controls.Exists(c=>c.reverse))buttons+="    "+ToolKey+" 역회전";
+            Label(buttons,50,850,1500,44,22,"ffffff",true,outline:true);
+            Box(pointer.x-7,pointer.y-7,14,14,"080b0f");
+            Box(pointer.x-5,pointer.y-5,10,10,"ffffff");
+        }
         if(!vr&&fade>0)Box(-800,-600,3200,2100,"030505",Mathf.Min(1,fade*2.8f));
         for(int i=tn;i<texts.Count;i++)if(texts[i].gameObject.activeSelf)texts[i].gameObject.SetActive(false);
         for(int i=bn;i<boxes.Count;i++)if(boxes[i].gameObject.activeSelf)boxes[i].gameObject.SetActive(false);
@@ -172,16 +183,13 @@ public partial class Spring {
     }
     void Title(){
         for(int i=0;i<75;i++)Box(-750+22*i,-600,22.15f,2100,"070f10",.97f*Mathf.SmoothStep(1,0,Mathf.InverseLerp(340,885,-750+22*i)));
-        Label("미스터리   /   방 탈출",123,146,360,45,18,Muted);
-        Label("마지막 태엽",114,192,600,133,94,Ivory,false,true);
-        Label("T H E    L A S T    S P R I N G",123,322,486,36,19,Muted);
+        Label("방탈출",114,183,600,142,113,Ivory,false,true);
         int y=438;
         void Entry(string s,Action cb){Btn(s,119,y,293,60,cb,false,true,26);y+=70;}
         Entry("새 게임",()=>{if(saved==null)BeginNews();else Show("overwrite");});
         if(saved!=null)Entry("이어하기",()=>LoadRun(saved));
+        Entry("엔딩 다시보기",OpenGallery);
         Entry("설정",OptionsMenu);Entry("종료",()=>Application.Quit());
-        Box(123,784,372,1,Muted,.42f);
-        Label(vr?"트리거를 누르면 선택할 수 있다.":"WASD로 이동하고 마우스로 둘러본다. "+cfg.use+" 키로 조사하고 E 키로 가방을 연다.",124,795,850,46,17,Muted);
     }
     void Center(string s,int y,int size=26,string c=Ivory,int h=76)=>Label(s,355,y,890,h,size,c,true);
     void Card(string title,bool close=true){
@@ -222,13 +230,15 @@ public partial class Spring {
     }
     void ChooseAppearance(){
         r.Choose(pick);Hands();Show("");introStage=0;
+        if(vr&&mirrorPane)PrepareReflectionBody();
+        if(vr&&cfg.PreviewMove)PrepareHoloport();
         r.Mark("crouchIntro");
         Say("hungry");
     }
     void Result(){
         Card(EndingTitle(),false);Center(Run.Jobs[r.hero]+"    /    "+r.result,273,34,Ivory);
         Center("소요 시간     "+Run.Clock(Run.LimitSeconds-r.left),366);
-        Center("녹음테이프    "+(r.bag.Contains("녹음테이프")?"확보":"—")+"          방송 메모    "+(r.Done(11)?"확보":"—"),453,22,Muted);
+        if(r.phase=="result"&&r.result!="시간 초과")Center(r.Demolition?"부순 가구    "+r.FurnitureCount:HasRecording?"112 신고 후 세 명이 체포됐다.":"무사히 밖으로 빠져나왔다.",453,22,Muted);
         if(r.result=="시간 초과")Center("대학원생 셋은 졸업 작품 시연에 쓸 다음 행인을 찾아 다시 골목으로 향했다.",517,21,Ivory);
         Btn("다시 도전",351,602,248,67,Retry);Btn("거울에서 다시 선택",620,602,363,67,()=>{LoadRun(new Run{pos=V(2,0,-2.46f)});pick=1;Show("mirror");Preview();});
         Btn("메인으로",1004,602,245,67,Main);

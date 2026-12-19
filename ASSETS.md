@@ -139,6 +139,12 @@
 
 Mint의 Schoolgirl in Uniform, Female Bodybuilder Character, Man in Varsity Jacket, Man in Flannel Shirt, Black Hooded Cloak, Man in Trench Coat, Woman in Winter Coat, Man in Winter Coat에 관절, 비율 및 의상 편집을 적용했습니다. Easy 외의 플레이어 손에는 Human Hand Model과 Hand Gripping Pose를 조합했습니다. Poly Haven 가구는 원본의 서랍과 문을 나눠 제어합니다. 냉장고 문은 Mint 메시에서 절단했습니다.
 
+## 복도 호숫가 퍼즐
+
+`Assets/Resources/Woodcut1.png`부터 `Woodcut4.png`까지 네 장에 나눠 담은 삽화 16점은 이 게임을 위해 이미지 생성 도구로 제작했습니다. `Etching.shader`와 Unity에서 만든 입체 부품으로 책의 그림 조각, 물레방아, 달의 가림판, 그림자 무대와 저울 등을 구성했습니다.
+
+호숫가 풍경은 이 게임용으로 이미지 생성 도구를 사용해 제작한 원화입니다. 동일한 그림을 세 조각의 수면과 경첩 달린 문으로 나눠 쓰고, 빛과 눈동자, 물결은 Unity 셰이더로 표현했습니다. 파일은 `Assets/Resources/LakesidePrint.png`와 `Assets/Resources/LakePrint.shader`입니다.
+
 ## 방송과 메모
 
 숲의 세 인물과 TV에 혼자 등장하는 진행자는 같은 전신 리그를 사용합니다. 원본 모델에서 머리 부분을 제외하고 얼굴 전체를 가리는 가면과 후드, 어깨 망토와 긴 로브를 제작했습니다. 의상에는 Mint의 Black Hooded Cloak 원단 텍스처를 사용했습니다.
@@ -151,11 +157,15 @@ Mint의 Schoolgirl in Uniform, Female Bodybuilder Character, Man in Varsity Jack
 
 ## TV 음성과 효과음
 
-뉴스 원고 세 문장은 [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)의 한국어 음성 F5로 읽었습니다. 납치 직후 TV와 시간 초과 시 선착장의 악당 대사는 같은 모델의 M5로 합성하고 낮은 음을 짧은 시차로 겹쳐 변조했습니다. 두 장면의 음성은 음높이를 유지하며 1.5배속으로 변환했습니다. 지하 CCTV의 세 인물과 구내 방송의 항의 다섯 마디에는 M3, F2, M5를 썼습니다. 파괴왕 엔딩의 주인공은 여고생 F3, 야구선수 M2, 대학생 M1, 대학원생 M4로 녹음했습니다. 음성 모델은 게임에 포함하지 않습니다.
+침실 TV의 뉴스 시작 음악은 code_box의 [Mini News Jingle](https://freesound.org/people/code_box/sounds/670625/)입니다. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)으로 공개된 고음질 MP3를 44.1kHz 스테레오 WAV로 변환했습니다. 음높이를 유지한 채 템포를 1.1배로 높이고 재생 음량을 기존의 70%로 조절했습니다. 음악이 시작되고 약 2.95초 뒤에 첫 보도 음성이 나옵니다.
+
+뉴스 원고 세 문장은 [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)의 한국어 음성 F5로 읽었습니다. 납치 직후 TV와 시간 초과 시 선착장의 악당 대사는 같은 모델의 M5로 합성하고 낮은 음을 짧은 시차로 겹쳐 변조했습니다. 두 장면의 음성은 음높이를 유지하며 1.5배속으로 변환했습니다. 지하 CCTV의 세 인물과 구내 방송의 항의 다섯 마디에는 M3, F2, M5를 썼습니다. 파괴왕 엔딩의 주인공은 여고생 F3, 야구선수 M2, 대학생 M1, 대학원생 M4로 녹음했습니다. 관제실의 두 목소리는 M1과 M2, 신고 대사는 주인공별 음성, 검거 보도는 F5로 합성했습니다. 음성 모델은 게임에 포함하지 않습니다.
 
 파괴왕 엔딩에는 qubodup의 [Massive Explosion](https://freesound.org/people/qubodup/sounds/741175/)과 vmgraw의 [GROANING.wav](https://freesound.org/people/vmgraw/sounds/257706/)를 사용했습니다. 두 녹음 모두 CC0이며 재생 구간과 레벨을 조정했습니다.
 
 아래 효과음 원본은 모두 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)으로 공개되었습니다. Freesound와 Versilian Community Sample Library에서 가져온 녹음에서 필요한 구간을 자르고 음량과 저역, 시작과 끝을 다듬었습니다. 물소리와 환경음의 반복 구간은 서로 겹쳐 이었습니다. 게임용 파일은 32 kHz 모노 WAV입니다.
+
+퍼즐 확대 화면에는 아래 원본에서 짧은 구간을 따로 잘라 사용했습니다. 책장 넘김(pageTurn)은 paper, 바느질과 빨랫감(threadPull)은 soft, 나무 조각 이동(woodSlide)은 drawer, 병의 물 옮기기(waterPour)는 valve, 무대의 막(stageRustle)은 curtain, 기어 장착(gearSeat)은 gear와 같은 녹음입니다. 구간과 필터 설정은 Tools/sounds.py에 있습니다.
 
 동작 | 파일 | 원본 | 제작자
 ---|---|---|---

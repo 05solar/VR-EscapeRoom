@@ -16,7 +16,7 @@ CGPROGRAM
 #pragma fragment frag
 #pragma multi_compile_instancing
 #include "UnityCG.cginc"
-float4 _Color,_VanRear,_AlleyLayout,_BlastLight;
+float4 _Color,_VanRear,_AlleyLayout,_BlastLight,_Siren;
 float _Role,_Kind,_Exposure,_Scene,_Map,_Repeat;
 sampler2D _Base,_Bump,_Mask,_RoomDepth;
 float _HasDepth;
@@ -38,18 +38,28 @@ float grain(float2 p){float2 a=floor(p),f=frac(p); f=f*f*(3-2*f);
 float pool(float3 p,float3 at){float3 d=p-at;return 1/(.42+dot(d,d));}
 // Soft projected window bars, evaluated in world space so both eyes agree.
 fixed4 frag(pixel i):SV_Target{
+ UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
  float3 p=i.w,n=normalize(i.n),v=normalize(_WorldSpaceCameraPos-p);
  float2 uv=abs(n.y)>.65?p.xz:(abs(n.x)>.65?p.zy:p.xy);
  float3 c=_Color.rgb;
  float gloss=0,ao=1,metal=0,tailLamp=0;
  if(_Map<.5){
  float rough=grain(uv*140)-.5, patch=grain(uv*2.7)-.5;
+ #if defined(UNITY_STEREO_INSTANCING_ENABLED)
+ // Suppress subpixel grain as it recedes. Avoid noisy, unstable edges during head turns.
+ float2 footprint=fwidth(uv);
+ float fineDetail=1-smoothstep(.35,1.15,140*max(footprint.x,footprint.y));
+ rough*=fineDetail;
+ #endif
  c*=1+.09*rough+.09*patch;
  if(_Kind==1||_Kind==2){
     float2 board=uv*float2(.75,6);
     board.x+=hash(floor(board.y).xx);
     float2 edge=min(frac(board),1-frac(board))/float2(.75,6);
     float veins=grain(float2(uv.x*3,uv.y*180+sin(uv.x*4+uv.y*6)*1.6+patch*4));
+    #if defined(UNITY_STEREO_INSTANCING_ENABLED)
+    veins=lerp(.5,veins,fineDetail);
+    #endif
     c*=.84+.32*veins;
     if(_Kind==2)c*= (.82+.32*hash(floor(board)))*(.55+.45*smoothstep(0,.003,min(edge.x,edge.y)));
  }
@@ -106,6 +116,11 @@ fixed4 frag(pixel i):SV_Target{
  if(_Role==4&&local.z>.038&&local.y>1.47){
     float2 q=(float2(abs(local.x),local.y)-float2(.033,1.636))*float2(39,106);
     c=lerp(c,c*float3(.53,.6,.76),.6*saturate(1-dot(q,q)));
+ }
+ if(_Role==6.5 && local.y<1.505){
+    float cloth=dot(c,float3(.25,.60,.15));
+    c=float3(.045,.089,.167)*(.68+cloth);
+    if(local.y>1.29 && local.y<1.317)c=float3(.73,.85,.51);
  }
  if(_Role>=7){
     float cloth=dot(c,float3(.25,.60,.15));
@@ -333,7 +348,21 @@ fixed4 frag(pixel i):SV_Target{
         c+=float3(1,.39,.068)*_BlastLight.w*(.16+saturate(dot(n,normalize(delta))))/(1+.09*dot(delta,delta));
     }
  }else c=lerp(c,float3(.036,.067,.096),saturate(dist*.012));
+ if(_Siren.x>90 && p.x>80 && _WorldSpaceCameraPos.x>80 && _Kind!=6){
+    float3 delta=_Siren.xyz-p;
+    float pulse=abs(_Siren.w);
+    float3 spill=lerp(float3(.06,.19,1),float3(1,.068,.045),step(0,_Siren.w));
+    float lamp=pow(saturate(dot(n,normalize(float3(-.2,.88,.4)))),2);
+    c=lerp(c,dot(c,float3(.23,.61,.16)).xxx,.35)*float3(.32,.443,.59)*(.88+.51*lamp);
+    c+=spill*pulse*(.33+.4*saturate(dot(normalize(delta),n)))/(1+.11*dot(delta,delta));
+    c=lerp(c,float3(.079,.116,.158),smoothstep(5,16,dist)*.85);
+ }
+ #if defined(UNITY_STEREO_INSTANCING_ENABLED)
+ // A screen-space dither swims against the reprojected world on Link.
+ return float4(c*_Exposure,1);
+ #else
  return float4(c*_Exposure+(hash(i.pos.xy)-.5)*.022,1);
+ #endif
 }
 ENDCG
 }

@@ -151,15 +151,21 @@ public partial class Spring {
                             u.z*=.78f-.25f*Ease(.675f,.761f,y);
                             if(y>.16f&&y<.81f)u.x*=.91f;
                         }
-                        points[j]=u*a.height;w[j]=role<0?VillainWeight(u,role):WeightAt(u,role);
+                        points[j]=u*a.height;w[j]=role<0?VillainWeight(u):WeightAt(u,role);
                     }
                     mesh.vertices=points;mesh.boneWeights=w;
                     if(role<0){
-                        // Exclude all original head, hair and collar geometry, even in profile.
+                        // Retain the body under the robe and original legs. The
+                        // outer shoulders, sleeves and gloves use their own rig.
+                        bool Covered(int index){
+                            var v=points[index]/a.height;
+                            return v.y<.39f||Mathf.Abs(v.x)<.101f;
+                        }
                         var triangles=mesh.triangles;var hiddenAbove=.75f*a.height;var kept=new List<int>();
                         for(int j=0;j<triangles.Length;j+=3){
                             int x=triangles[j],y=triangles[j+1],z=triangles[j+2];
                             if(Mathf.Max(points[x].y,Mathf.Max(points[y].y,points[z].y))>hiddenAbove)continue;
+                            if(!Covered(x)||!Covered(y)||!Covered(z))continue;
                             kept.Add(x);kept.Add(y);kept.Add(z);
                         }
                         mesh.triangles=kept.ToArray();

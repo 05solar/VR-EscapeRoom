@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 public static class CubeDresser {
     const string Folder="Assets/Workshop";
     const string Prefab="Assets/Resources/BlockDresser.prefab";
-    [MenuItem("Last Spring/Rebuild cube dresser")]
+    [MenuItem("방탈출/Rebuild cube dresser")]
     public static void Build(){
         if(!Application.isBatchMode&&!EditorUtility.DisplayDialog("Cube dresser","Replace the workshop scene, prefab and captures?","Rebuild","Cancel"))return;
         Directory.CreateDirectory(Folder);

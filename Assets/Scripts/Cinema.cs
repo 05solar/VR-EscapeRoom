@@ -42,8 +42,8 @@ public partial class Spring {
         if(r.hero==0)EasyHands();
         else for(int j=0;j<2;j++){
             int k=j==0?1:-1;
-            if(vr&&cfg.left)k=-k;
-            var t=Node(eye,Vector3.zero);
+            if(vr&&usingLeft)k=-k;
+            var t=Node(vr?body:eye,Vector3.zero);
             if(j==0)handRig=t;else offHand=t;
             var mount=Node(t,Vector3.zero);
             float f=new[]{1.05f,1.07f,1,.96f}[appearance];
@@ -66,7 +66,7 @@ public partial class Spring {
                 Rod(sleeve,0,.036f,0,.099f,.01f,White);
             }
         }
-        club=Node(handRig,V(0,r.hero==0?.259f:.302f,0));Bat(club);club.gameObject.SetActive(r.held=="야구방망이");
+        club=Node(handRig,V(0,.259f,0));Bat(club);club.gameObject.SetActive(r.held=="야구방망이");
         foreach(var rig in new[]{handRig,offHand}){
             foreach(var render in rig.GetComponentsInChildren<Renderer>(true)){
                 render.gameObject.layer=2;
@@ -75,17 +75,11 @@ public partial class Spring {
         }
     }
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-    float HandGap()=>r.hero==0?EasySpacing:.108f*grips[0].parent.localScale.y;
+    float HandGap()=>r.hero==0?EasySpacing:.094f*grips[0].parent.localScale.y;
     void UpdateHands(){
         bool armed=r.held=="야구방망이",both=armed&&(swingAge<.48f?strongSwing:two);
         if(vr){
-            HandXR();
-            if(r.hero!=0){
-                joinGrip=Mathf.MoveTowards(joinGrip,both?1:0,Time.unscaledDeltaTime*9);
-                float blend=Ease(0,1,joinGrip);
-                offHand.position=Vector3.Lerp(offHand.position,handRig.position-handRig.up*HandGap(),blend);
-                offHand.rotation=Quaternion.Slerp(offHand.rotation,handRig.rotation,blend);
-            }
+            PoseXRBat();
         }
         else{
             float t=swingAge;
@@ -99,15 +93,17 @@ public partial class Spring {
             joinGrip=Mathf.MoveTowards(joinGrip,both?1:0,testing?1:Time.unscaledDeltaTime*(swingAge<.2f?14:6));
             float weight=Ease(0,1,joinGrip);
             float breath=Mathf.Sin(elapsed*2.4f);
-            ready+=V(-.128f,.083f,.064f)*weight+V(.004f*Mathf.Sin(elapsed*1.2f),0,.004f*breath);
-            rot*=Quaternion.Euler(1.15f*breath,0,-4*weight+.75f*Mathf.Sin(elapsed*1.2f));
+            // The lead hand lifts the knob toward the chest as the other hand comes in.
+            ready+=V(-.105f,.054f,.094f)*weight+V(.004f*Mathf.Sin(elapsed*1.2f),0,.004f*breath);
+            rot=Quaternion.Slerp(rot,Quaternion.Euler(r.hero==3?31:19,6,-32),weight);
+            rot*=Quaternion.Euler(1.15f*breath,0,.75f*Mathf.Sin(elapsed*1.2f));
             ready+=V(-.009f*side,.005f*swing,.012f*swing)*(1-.53f*weight);
             rot*=Quaternion.Euler(-1.8f*swing,-1.6f*side,.93f*side);
             var pos=ready;
             if(armed&&t<.54f){
-                var rear=V(.31f,-.093f,.221f);var cock=Quaternion.Euler(-26,0,-29);
-                var hit=V(.049f,-.063f,.515f);var meet=Quaternion.Euler(85,-5,0);
-                var follow=V(-.157f,-.19f,.375f);var finish=Quaternion.Euler(104,-54,13);
+                var rear=V(.31f-.087f*weight,-.093f,.221f+.117f*weight);var cock=Quaternion.Euler(-26,0,-29);
+                var hit=V(.049f,-.063f-.043f*weight,.515f);var meet=Quaternion.Euler(85,-5,0);
+                var follow=V(-.157f+.046f*weight,-.19f,.375f+.051f*weight);var finish=Quaternion.Euler(104,-54,13);
                 void Arc(Vector3 a,Vector3 b,Quaternion q,Quaternion u,float k){
                     pos=Vector3.Lerp(a,b,k);rot=Quaternion.Slerp(q,u,k);
                 }
@@ -124,24 +120,32 @@ public partial class Spring {
             handRig.localRotation=armed?rot:Quaternion.Euler(pose+V(-5*swing,0,2*side));
             var freePos=V(-.213f-.01f*side,-.182f+bob-lift-(armed?.09f*Mathf.Sin(Mathf.PI*Mathf.Clamp01(t/.49f)):0),.407f-arc);
             float reach=Mathf.Sin(Mathf.PI*weight);
-            offHand.localPosition=Vector3.Lerp(freePos,pos-rot*Vector3.up*HandGap(),weight)+V(-.016f,.034f,.046f)*reach;
+            offHand.localPosition=Vector3.Lerp(freePos,pos-rot*Vector3.up*HandGap(),weight)+V(-.024f,-.017f,.036f)*reach;
             offHand.localRotation=Quaternion.Slerp(Quaternion.Euler(pose.x+5*swing,-pose.y,-pose.z+2*side),rot,weight);
         }
-        if(r.hero==0){MoveEasyHands(armed,both);return;}
+        if(r.hero==0){MoveEasyHands(armed);return;}
         for(int j=0;j<2;j++){
             bool grip=j==0?r.held!="":joinGrip>.64f;
             var t=j==0?handRig:offHand;
             palms[j].gameObject.SetActive(!grip);grips[j].gameObject.SetActive(grip);
-            int side=(j==0?1:-1)*(vr&&cfg.left?-1:1);
-            var elbow=eye.TransformPoint(V(side*(.305f+.046f*joinGrip),-.362f,.031f));
+            int side=(j==0?1:-1)*(vr&&usingLeft?-1:1);
+            float joined=Ease(0,1,joinGrip);
+            var elbow=eye.TransformPoint(V(side*(.305f-.018f*joined),-.362f+(j==0?.062f:-.024f)*joined,.031f+.05f*joined));
             if(grip){
                 var at=grips[j].parent;
                 // Rotate the hand around the shared prop axis without tipping the fingers away.
                 var axis=Vector3.ProjectOnPlane(t.position-elbow,t.up);
-                if(axis.sqrMagnitude>.00001f)at.rotation=Quaternion.LookRotation(axis,t.up)*Quaternion.Euler(0,-side*18,0);
+                if(axis.sqrMagnitude<.00001f)axis=t.forward;
+                float roll=Mathf.Lerp(18,j==0?4:11,joined);
+                at.rotation=Quaternion.LookRotation(axis,t.up)*Quaternion.Euler(0,-side*roll,0);
+                // Centre the scanned finger tunnel on the shaft. Keep food and tools in their original pose.
+                float close=armed?1:0;
+                var tilt=Quaternion.Euler(-9*close,0,0);
+                grips[j].localRotation=tilt*Quaternion.LookRotation(Vector3.left,Vector3.forward);
+                grips[j].localPosition=tilt*V(-.004f-.002f*close,.003f,-.116f+.009f*close);
             }else grips[j].parent.localRotation=j==1?Quaternion.Euler(0,-side*32*Ease(.1f,.7f,joinGrip),-side*56*Ease(.1f,.68f,joinGrip)):Quaternion.identity;
             var wrist=grip?grips[j].TransformPoint(V(.04f,.46f,-.178f)):palms[j].TransformPoint(V(0,.31f,0));
-            if(grip)wrist-=grips[j].parent.forward*.013f;
+            if(grip)wrist-=grips[j].parent.forward*(armed?.005f:.013f);
             var arm=sleeves[j];arm.position=wrist;
             arm.rotation=Quaternion.LookRotation(Vector3.Cross(eye.right,elbow-wrist),(elbow-wrist).normalized);
             arm.localScale=V(1,vr?1:Mathf.Clamp((elbow-wrist).magnitude/.32f,.8f,1.58f),1);
@@ -180,11 +184,23 @@ public partial class Spring {
         for(int i=0;i<52;i++){
             float side=i%2==0?1:-1;
             float x=side*(3.3f+(float)rand.NextDouble()*8.6f),z=(float)rand.NextDouble()*23-5;
-            if(z<7&&x<0&&x> -6.6f)continue;
+            if((z<7||z>11)&&x<0&&x> -6.6f)continue;
             Art(world,i%3==0?"birch-tree-cluster":"tall-green-pine-tree",V(x,i%3==0?-1.2f:-.16f,z),V(0,7.1f+(float)rand.NextDouble()*4,0),i*41);
             if(i<28&&Mathf.Abs(z-3)>1.3f)Art(world,"sword-fern-plant",V(side*(1.8f+.25f*(i%5)),-.335f,z),V(0,.71f,0),i*27);
         }
-        for(int i=-2;i<=2;i++)Art(world,"old-oak-tree",V(i*4,-.17f,16+Mathf.Cos(i)),V(0,7+i%2,0),i*40);
+        for(int i=-4;i<=4;i++)Art(world,"old-oak-tree",V(i*4,-.17f,25+Mathf.Cos(i)),V(0,7+i%2,0),i*40);
+        if(r.phase=="end"){
+            BuildExit();
+            B(world,0,-.042f,18.26f,36,.1f,5.69f,Asphalt);
+            for(int i=-6;i<=6;i++)B(world,i*2.32f,.011f,18.26f,1.18f,.004f,.112f,"d3bb62");
+            for(int k=-2;k<=2;k++){
+                float x=k*6.3f+.21f;
+                Rod(world,x,2.06f,21.1f,.116f,4.12f,Steel);
+                B(world,x,4.12f,20.39f,.105f,.097f,1.52f,Steel);
+                B(world,x,4.044f,19.88f,.37f,.053f,.54f,Lamp);
+            }
+            BusStop();return;
+        }
         Furn("benchWood",1.91f,3,1.81f,.49f,.6f,-90,0,"table");
         Shader.SetGlobalVector("_VanRear",Vector4.zero);
         for(int i=0;i<10;i++)B(world,0,.047f,8+i*.216f,2.8f,.12f,.21f,Oak);
@@ -205,15 +221,10 @@ public partial class Spring {
         EnableScreen();player.enabled=false;
         Abduction(0);
     }
-    bool Tape=>r.bag.Contains("녹음테이프");
-    string EndingTitle(){
-        if(r.result=="시간 초과")return "배드 엔딩";
-        if(r.Demolition)return "파괴왕 · 몸이 좋으면 머리는 고생하지 않는다";
-        if(Tape&&r.Done(11))return "전원 탈락";
-        if(Tape)return "시연 영상";
-        if(r.Done(11))return "302호의 무전";
-        return new[]{"재촬영 거절","참가자 17호","졸업 작품 시연회","동종 업계의 신고"}[r.hero];
-    }
+    bool Tape=>r.bag.Contains(TapeName);
+    bool HasRecording=>Tape||r.Done(11);
+    bool CargoExit=>r.result=="지하 운반문";
+    string EndingTitle()=>r.Demolition&&r.hero==0?"파괴왕 · 몸이 좋으면 머리는 고생하지 않는다":FilmTitle(r);
     void Movie(float dt){
         skip=Input.GetKey(KeyCode.Space)||xrSkip?skip+dt:0;
         bool jump=skip>=1;
@@ -236,7 +247,8 @@ public partial class Spring {
             if(!jump){
                 if(fail)TimeoutFilm(elapsed);else Success(elapsed);
             }
-            if(jump||elapsed>=(fail?FailureLength:r.Demolition?DemolitionLength:SuccessLength)){
+            if(jump||elapsed>=(fail?FailureLength:SuccessLength)){
+                if(replayingEnding){ReturnToGallery();return;}
                 StopCinema();r.phase="result";fade=subTime=0;Show("");Save();
                 if(fail)Place(V(3.1f,1.37f,2.55f),-90,5);
             }

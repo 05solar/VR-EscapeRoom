@@ -1,6 +1,8 @@
 using UnityEngine;
 public partial class Spring {
     void BuildWorld(string area){
+        mirrorWalls.Clear();
+        ClearHoloport();scout=null;scoutAvatar=null;landingRing=null;
         if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);studio=null;}
         world=Node(null,Vector3.zero);world.name=area;dirtyShadows=true;ClearDamage();props.Clear();leaves.Clear();serial=0;target=null;
         Shader.SetGlobalFloat("_Scene",area=="home"?1:area=="forest"&&r.phase=="forest"?4:(area=="forest"||area=="lake")?2:area=="menu"?3:0);
@@ -8,7 +10,10 @@ public partial class Spring {
         else if(area=="forest")Forest();
         else if(area=="lake")Lake();
         else House();
-        SetAmbience(area);Sync(true);Physics.SyncTransforms();
+        SetAmbience(area);Sync(true);
+        if(vr&&(area=="home"||area=="house")&&mirrorPane)PrepareReflectionBody();
+        if(vr&&Free&&cfg.PreviewMove)PrepareHoloport();
+        Physics.SyncTransforms();
     }
     void Partition(float z,float length,float start,params float[] gaps){
         for(int i=0;i<gaps.Length;i+=2){
@@ -76,14 +81,14 @@ public partial class Spring {
         B(world,.063f,1.325f,9.5f,.014f,2.65f,4.88f,"4ebe1ca");
         B(world,1.75f,1.325f,11.937f,3.39f,2.65f,.014f,"4ebe1ca");
         B(world,6.2f,1.34f,11.938f,5.38f,.88f,.014f,"4ebe1ca");
-        var towels=PropAt("towels","수건",1.68f,1.47f,11.84f,180).transform;
-        for(int i=0;i<3;i++){
-            float x=(1-i)*.6f;
-            B(towels,x,.35f,0,.54f,.04f,.06f,Gold);
-            B(towels,x,-.04f,.043f,.42f,.8f,.062f,i==1?"5bd8c63":"5e3d4bc",true);
-            Ink(towels,new[]{"02","03","01"}[i],x,.121f,.082f,.086f);
-            int count=new[]{2,4,1}[i];
-            for(int j=0;j<count;j++)Disk(towels,x+(j-(count-1)*.5f)*.082f,-.29f,.08f,.056f,.016f,Green);
+        var rail=Node(world,V(1.68f,1.69f,11.84f),180);
+        B(rail,0,0,0,1.38f,.028f,.032f,Steel);
+        foreach(int side in new[]{-1,1}){
+            B(rail,.61f*side,0,-.042f,.034f,.042f,.098f,Steel);
+            float x=.304f*side;
+            B(rail,x,-.293f,.025f,.461f,.637f,.067f,side<0?"5798c87":"5b3aa9a");
+            B(rail,x,-.539f,.059f,.459f,.013f,.004f,"5ded6c0");
+            B(rail,x,-.564f,.059f,.459f,.007f,.004f,"5ded6c0");
         }
         Bed(10.21f,1.14f,0);Window(10.26f,1.79f,.075f,0);
         foreach(float x in new[]{8.95f,11.55f}){
@@ -138,9 +143,6 @@ public partial class Spring {
         Chest(3,6.47f,2.53f,90,3.1f);
         Furn("shelf",6.41f,4.13f,1.23f,.72f,.52f,90,3.1f);
         Chest(11,6.44f,4.13f,90,3.82f);
-        var films=PropAt("films","라이트박스",9.9f,4.45f,4.84f,180,63,Glass).transform;
-        B(films,0,0,0,1.62f,.91f,.12f,Dark,true);
-        for(int i=-1;i<=1;i++)B(films,i*.48f,0,.065f,.41f,.61f,.03f,Lamp);
         AtticFurniture();
         Steps(PropAt("back","옷방으로",14.98f,3.1f,2.45f).transform);
         Wall(6,7.95f,1.9f,true,-2.8f);Wall(6,11.05f,1.9f,true,-2.8f);

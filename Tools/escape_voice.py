@@ -5,12 +5,13 @@ import soundfile as sf
 from supertonic import TTS
 
 root = Path(__file__).resolve().parents[1] / "Assets/Resources"
-text = next(row.split("|")[2] for row in (root / "Story.txt").read_text("utf-8-sig").splitlines()
-            if row.startswith("powerWalk|"))
+lines = {row.split("|")[0]: row.split("|")[2] for row in (root / "Story.txt").read_text("utf-8-sig").splitlines()
+            if row.startswith("powerWalk")}
 model = TTS(model="supertonic-3", auto_download=True, intra_op_num_threads=5)
 rate = model.sample_rate
 for role, (style, speed, seed) in enumerate([
         ("F3", .94, 34), ("M2", .96, 52), ("M1", .96, 46), ("M4", .93, 81)]):
+    text = lines[f"powerWalk{role}"]
     np.random.seed(seed)
     voice = model.get_voice_style(voice_name=style)
     sound, _ = model.synthesize(text.replace("좋으면 ", "좋으면, "), voice_style=voice,

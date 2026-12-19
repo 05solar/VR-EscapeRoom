@@ -31,35 +31,89 @@ public class Run {
         // Even the lightest reward case must outlast the 140 HP sofa for both grips.
         return 164+baseHp/7;
     }
-    public bool Demolition=>result!="시간 초과"&&WreckedCount==Containers.Length;
+    public const int DemolitionThreshold=15;
+    public bool Demolition=>result!="시간 초과"&&FurnitureCount>=DemolitionThreshold;
     public static readonly int[] Grade={0,1,2,3,1,1,3,2,3,1,2,3};
     public static readonly int[] Max={160,125,90,26};
     static readonly int[,] Cost={{2,3},{6,9},{10,15},{13,20}};
     static readonly int[,] Power={{48,78},{32,52},{20,34},{10,17}};
     static readonly float[] Wait={.6f,1,1.4f,2.2f}, Regen={24,15,10,4};
+    static string LakeEcho(){
+        var echo=ShoreLights.ToCharArray();Array.Reverse(echo);return new string(echo);
+    }
+    public const string ShoreLights="20121";
+    public string reflections="201";
+    public bool LakeStill=>reflections=="012";
+    public void TradeReflections(int first,int second){
+        if(LakeStill||Done(9)||first<0||second<0||first>=3||second>=3||first==second)return;
+        var order=reflections.ToCharArray();
+        (order[first],order[second])=(order[second],order[first]);
+        reflections=new string(order);
+    }
     public const string Rehearsal="021201", HeatCode="0201";
-    public static readonly string[] Answer={"","3657","0542","21002","2541","21102","20102","10121","201210","12010","","9482325"};
-    public static readonly string[][] Symbols={null,null,null,new[]{"잎","새","달"},null,new[]{"□ 네모","△ 세모","○ 원"},new[]{"사선","민무늬","격자"},new[]{"십자","물결","별"},new[]{"발소리","박수","커튼"},new[]{"그네","맨흙","묘목"},null,null};
+    public static readonly string[] Answer={"","111111","58","21002","440","000","11111111","0000001000000","102012",LakeEcho(),"","523"};
+    public const string NailStart="1010011010101";
+    public string threadPath="",nailHistory="";
+    public int eclipse;
+    public string nightPath="";
     public int hero=-1;
     public string phase="home",held="",result="",batRoom="거실";
     public Vector3 pos=new Vector3(2,0,2.65f);
     public float yaw=180,pitch=5,left=LimitSeconds,lift=-1,wax=-1,energy,since=5,cool;
     public int bowl,weights;
-    public string[] digits={"","0000","0000","00000","0000","00000","00000","00000","","00000","","9000000"};
+    public string[] digits={"","000000","00","","800","123","00000000",NailStart,"","","","000"};
     public const int InitialCircuit=69;
     public int circuit=InitialCircuit,filterTurn;
     public string heatInput="";
-    public string[] shelfInput={"",""};
+    // The two pop-up books persist independently from the reward drawers.
+    public const string TornPage="310284675", RestoredPage="012345678";
+    public const int DimMirrors=165;
+    public string pagePieces=TornPage;
+    public int cageStep,riverState,mirrorBits=DimMirrors;
+    public bool PageRestored=>pagePieces==RestoredPage;
+    public bool SlidePage(int square){
+        if(PageRestored||square<0||square>8)return false;
+        int hole=pagePieces.IndexOf('8');
+        if(Math.Abs(square/3-hole/3)+Math.Abs(square%3-hole%3)!=1)return false;
+        var a=pagePieces.ToCharArray();a[hole]=a[square];a[square]='8';
+        pagePieces=new string(a);
+        return true;
+    }
+    // Bits 0..2 are leaf, moth and bird. Bit 3 is the ferryman. Only the
+    // unattended bank can lose a passenger. An unsafe trip never commits.
+    public bool RightBank(int i)=>(riverState&(1<<i))!=0;
+    public int CrossRiver(int cargo){
+        if(riverState==15||cargo< -1||cargo>2||cargo>=0&&RightBank(cargo)!=RightBank(3))return -1;
+        int next=riverState^8^(cargo<0?0:1<<cargo);
+        int alone=((next&8)!=0?~next:next)&7;
+        if((alone&2)!=0&&(alone&5)!=0)return alone;
+        riverState=next;return 0;
+    }
+
     public void UpgradeLocks(){
-        if(digits[1].Length==3){
+        if(digits==null||digits.Length!=Answer.Length)digits=new string[Answer.Length];
+        if(digits[1]==null||digits[1].Length!=6){
             // Preserve already opened locks, broken furniture, items and the escape timer.
             var defaults=new Run().digits;
-            foreach(int id in new[]{1,3,4,5,6,7,8,9})digits[id]=defaults[id];
+            foreach(int id in new[]{1,2,3,4,5,6,7,8,10,11})digits[id]=defaults[id];
             flags.RemoveAll(key=>key.StartsWith("shelf/0/")||key.StartsWith("shelf/1/"));
-            circuit=InitialCircuit;
+            if(circuit==511)nightPath="012543678";
+            else circuit=InitialCircuit;
+            filterTurn=eclipse=0;heatInput="";
+            threadPath=nailHistory="";weights=0;
         }
+        nightPath=nightPath??"";
+        threadPath=threadPath??"";nailHistory=nailHistory??"";
+        // The old five-wheel photograph has no equivalent partially solved state.
+        if(reflections==null||reflections.Length!=3||!reflections.Contains("0")||!reflections.Contains("1")||!reflections.Contains("2"))reflections="201";
+        if(!LakeStill||digits[9]==null||digits[9].Length>=ShoreLights.Length)digits[9]="";
         if(heatInput==null)heatInput="";
-        if(shelfInput==null||shelfInput.Length!=2)shelfInput=new[]{"",""};
+        if(pagePieces==null||pagePieces.Length!=9||!Array.TrueForAll(RestoredPage.ToCharArray(),c=>pagePieces.IndexOf(c)>=0)){
+            pagePieces=TornPage;cageStep=0;
+        }
+        if(cageStep<0||cageStep>4||!PageRestored)cageStep=0;
+        if(riverState<0||riverState>15)riverState=0;
+        if(riverState!=15)mirrorBits=DimMirrors;
     }
     public List<string> flags=new List<string>(),bag=new List<string>(),used=new List<string>();
     [Serializable] public class Drop { public Vector3 p; public string item; }
@@ -73,10 +127,21 @@ public class Run {
     public bool Read(int p)=>hero>=0 && Grade[p]<=Reading[hero];
     public bool Done(int p)=>Has("done"+p);
     public bool DriveBuilt=>used.Contains("회전륜")&&used.Contains("띠")&&used.Contains("쇠발");
-    public bool Powered=>circuit==511;
+    public bool Powered=>circuit==511&&nightPath.Length==9;
+    public bool VisitWindow(int cell){
+        if(!DriveBuilt||circuit!=511||cell<0||cell>=9||Powered)return false;
+        int last=nightPath.Length==0?-1:nightPath[nightPath.Length-1]-48;
+        if(last==cell){
+            nightPath=nightPath.Substring(0,nightPath.Length-1);
+            return true;
+        }
+        if(last<0?cell!=0:Math.Abs(cell/3-last/3)+Math.Abs(cell%3-last%3)!=1)return false;
+        if(nightPath.Contains(cell.ToString())||(cell==8&&nightPath.Length!=8))return false;
+        nightPath+=cell;return true;
+    }
     public bool Ready=>lift>=480&&DriveBuilt&&Powered;
     public void SwitchRelay(int cell){
-        if(!DriveBuilt||Powered||cell<0||cell>=9)return;
+        if(!DriveBuilt||circuit==511||cell<0||cell>=9)return;
         for(int i=0;i<9;i++)
             if(Math.Abs(cell/3-i/3)+Math.Abs(cell%3-i%3)<=1)circuit^=1<<i;
     }
@@ -103,7 +168,7 @@ public class Run {
         phase="play";pos=new Vector3(6.27f,0,2.55f);yaw=-90;pitch=5;
     }
     public bool Solve(int p){
-        if(Done(p)||!Unlocked(p))return false;
+        if(Done(p)||!Unlocked(p)||p==9&&!LakeStill)return false;
         if(p==10?(bowl!=2||!Has("mass/A")||Weight!=70):digits[p]!=Answer[p])return false;
         if(p==11&&(!Has("read/방송 엽서")||!Has("read/예약표")))return false;
         Mark("done"+p);
@@ -166,7 +231,14 @@ public class Run {
     public static string Clock(float t){int n=Mathf.Max(0,Mathf.CeilToInt(t));return $"{n/60:00}:{n%60:00}";}
     public static string FileName=>Path.Combine(Application.persistentDataPath,"spring.json");
     public static Run Load(string slot=null){
-        slot=slot??FileName;
+        // Only consult the previous product's save before the first save under this title.
+        if(slot==null){
+            slot=FileName;
+            if(!File.Exists(slot)&&!File.Exists(slot+".bak")){
+                string legacy=Path.Combine(Application.persistentDataPath,"..","마지막 태엽","spring.json");
+                if(File.Exists(legacy)||File.Exists(legacy+".bak"))slot=legacy;
+            }
+        }
         foreach(string path in new[]{slot,slot+".bak"}){
             try{if(File.Exists(path)){
                 var r=JsonUtility.FromJson<Run>(File.ReadAllText(path));

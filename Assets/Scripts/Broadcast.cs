@@ -81,6 +81,8 @@ public partial class Spring {
         if(signal)signal.Release();
         if(detailTexture){detailTexture.Release();Destroy(detailTexture);}
         foreach(var m in metalFinish.Values)Destroy(m);
+        foreach(var m in plates)if(m)Destroy(m);
+        foreach(var m in etching)if(m)Destroy(m);
         foreach(var form in forms.Values)Destroy(form);
         if(bowlBase)Destroy(bowlBase);if(sprayMesh)Destroy(sprayMesh);if(drops)Destroy(drops);
         foreach(var m in costume)if(m)Destroy(m);

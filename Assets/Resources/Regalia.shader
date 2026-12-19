@@ -37,6 +37,7 @@ float cinderNoise(float2 p){
                 lerp(cinderHash(q+float2(0,1)),cinderHash(q+1),f.x),f.y);
 }
 fixed4 frag(Out i):SV_Target{
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     bool studio=i.p.x>60;
     float3 n=normalize(i.n),v=normalize(_WorldSpaceCameraPos-i.p);
     if(dot(n,v)<0)n=-n;

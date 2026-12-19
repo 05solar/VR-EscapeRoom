@@ -67,6 +67,7 @@ public partial class Spring {
     }
     void Wall(float x,float z,float len,bool side=false,float y=0,string c="3829080",float h=2.86f){
         if(y<0)h=2.67f;
+        if(vr)mirrorWalls.Add(new Bounds(V(x,y+h*.5f,z),side?V(.11f,h,len):V(len,h,.11f)));
         var t=Node(world,V(x,y,z),side?90:0);
         if(world.name=="home"){
             B(t,0,h/2,0,len,h,.11f,c=="3829080"?"ede6da":c,true);

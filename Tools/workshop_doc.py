@@ -17,8 +17,8 @@ for style in ('Regular','SemiBold','Bold','ExtraBold'):
 out=Path('Docs/Dresser.pdf')
 W,H=A4
 c=Canvas(str(out),pagesize=A4,pageCompression=1)
-c.setTitle('마지막 태엽 | 큐브 13개로 만든 거실 서랍장')
-c.setAuthor('마지막 태엽')
+c.setTitle('방탈출 | 큐브 13개로 만든 거실 서랍장')
+c.setAuthor('방탈출')
 ink='#1a2734'; teal='#006860'; warm='#93431d'; dim='#465867'
 def rect(x,y,w,h,color):
     c.setFillColor(HexColor(color));c.rect(x,H-y-h,w,h,fill=1,stroke=0)
@@ -30,7 +30,7 @@ def img(name,x,y,w,ratio):
 def header(n,title):
     c.bookmarkPage(str(n));c.addOutlineEntry(title,str(n))
     rect(0,0,W,6,teal)
-    line(36,35,'마지막 태엽     /     가구 제작 기록',10,'Bold',teal)
+    line(36,35,'방탈출     /     가구 제작 기록',10,'Bold',teal)
     line(430,35,'UNITY     6000.6.2f1',10,'Bold',dim)
     line(36,82,title,23,'ExtraBold')
     rect(36,790,523,.7,'#bac8ce')
@@ -47,7 +47,7 @@ for i,s in enumerate([
 '','편집  ·  Assets/Workshop/BlockDresser.unity에서 BlockDresser의 자식 오브젝트를 선택한다.',
 '배치  ·  Assets/Resources/BlockDresser.prefab을 게임에서 불러온다.',
 '재현  ·  Assets/Editor/CubeDresser.cs의 Build를 실행하면 원본 장면과 캡처를 다시 만든다.',
-'메뉴  ·  Last Spring > Rebuild cube dresser를 사용하기 전에 직접 수정한 파일은 복사해 둔다.']):
+'메뉴  ·  방탈출 > Rebuild cube dresser를 사용하기 전에 직접 수정한 파일은 복사해 둔다.']):
     line(36,584+i*22,s,10.5)
 c.showPage()
 blocks=re.findall(r'^\s+Block\("(.+?)",(.+?)\);',Path('Assets/Editor/CubeDresser.cs').read_text('utf-8-sig'),re.M)

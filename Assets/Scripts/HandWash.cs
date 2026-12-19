@@ -42,7 +42,7 @@ public partial class Spring {
         bool easy=r.hero==0;
         if(easy)armView.transform.SetPositionAndRotation(cameraPos,frame);
         for(int j=0;j<2;j++){
-            int i=vr&&cfg.left?j:1-j,s=i==0?-1:1;
+            int i=vr&&usingLeft?j:1-j,s=i==0?-1:1;
             var open=V(s*(.17f-(easy?.109f:.12f)*reach),-.049f*(1-reach),-.34f*(1-reach)-.012f);
             var contact=roll*V(s*(easy?.029f:.024f),.004f*s*Mathf.Cos(t*14.6f),s*.034f*stroke);
             var point=center+frame*Vector3.Lerp(open,contact,rub);

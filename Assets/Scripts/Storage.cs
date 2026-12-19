@@ -66,7 +66,7 @@ public partial class Spring {
             if(locked){
                 var pad=a.panel=Node(drawer,V(center.x,center.y+span.y*.16f,center.z+.052f),180);
                 pad.localScale=Vector3.one*.074f;
-                LockCasting(pad,a.p,Run.Symbols[a.p]==null?2.134f:2.62f,-.491f);
+                LockCasting(pad,a.p,a.p>=5&&a.p<=7?2.62f:2.134f,-.491f);
                 for(int k=-1;k<=1;k++)Plate(pad,k*.51f,-.45f,-.287f,.43f,.73f,.117f,Iron);
                 Volume(pad,V(0,0,0),V(2.25f,2.52f,.56f));
             }

@@ -3,14 +3,14 @@ using System.Linq;
 public partial class Spring {
     string Description(string s){
         switch(s){
-            case "방송 엽서":return r.Read(11)?"시험 방송은 93.8 MHz. 다섯 계단 위에서 본방송이 기다린다.":Run.Noise;
-            case "예약표":return r.Read(11)?"47분간의 모집 방송이 00시 18분에 끝났다. 릴은 첫 인사보다 6분 먼저 돌았다.":Run.Noise;
+            case "방송 엽서":return "달빛 아래 송신탑이 서 있다.";
+            case "예약표":return "종이 끝에 파형이 겹쳐 있다.";
             case "방송 메모":return RadioMemo;
-            case "초":return "밑면에 2 · 3 · 1 · 3이 새겨져 있다.";
-            case "황동 분침":return "축 옆의 각인에 +17분이라고 적혀 있다.";
+            case "초":return "심지에 나방 날개 가루가 묻어 있다.";
+            case "황동 분침":return "끝에 새의 깃털이 새겨져 있다.";
             case "세라믹 퓨즈":return "양 끝이 구리로 된 온열 받침용 퓨즈다.";
-            case "투광 필름":return "다섯 구멍 옆에 작은 숫자가 새겨져 있다.";
-            case "야구방망이":return vr?cfg.single?"주손 기본 버튼으로 양손 자세를 전환한다.":"두 손을 모으고 보조손 그립을 누르면 양손으로 잡을 수 있다.":"마우스 왼쪽 버튼으로 휘두른다. 오른쪽 버튼으로 양손 자세를 잡는다.";
+            case "투광 필름":return "겹쳐진 달의 윤곽이 보인다.";
+            case "야구방망이":return vr?SingleXR?"버튼 없이 휘둘러 친다. "+PlayHand+" 그립을 누른 채 "+ActionKey+" 버튼으로 양손 자세를 바꾼다.":"버튼 없이 휘둘러 친다. 두 손을 모은 뒤 "+SupportHand+" 그립을 누르면 양손으로 잡는다.":"마우스 왼쪽 버튼으로 휘두른다. 오른쪽 버튼으로 양손 자세를 잡는다.";
             case "녹음테이프":return "옆면에 ‘302호 CCTV 원본’이라고 적혀 있다.";
             default:return s.EndsWith("열쇠")?"황동 손잡이에 작은 흠집이 나 있다.":"장치에 끼우는 부품이다.";
         }

@@ -109,9 +109,6 @@ public partial class Spring {
             Volume(leaf,V(mid.x,mid.y,.414f),V(.39f,tray?.042f:.153f,.072f));
             Hinge(desk,leaf,"steel"+i,tray?"받침판":"서랍",tray?.34f:.51f);
         }
-        var photo=PropAt("bench","벤치 사진",8.44f,-1.93f,7.72f);Attach(photo,"desk",.86f);
-        B(photo.transform,0,0,0,.347f,.012f,.228f,Cream,true);
-        Art(photo.transform,"postcard_set_01",V(0,.008f,.102f),V(.324f,.204f,.002f),0).localEulerAngles=V(-90,0,0);
         Art(t,"desk_lamp_arm_01",V(-.647f,.859f,-.017f),V(.206f,.79f,.536f),115);
         Art(t,"metal_toolbox",V(.639f,.859f,-.112f),V(.426f,.314f,.305f),-12);
         Art(t,"small_oil_can_01",V(.669f,.859f,.198f),V(.219f,.212f,.088f),28);

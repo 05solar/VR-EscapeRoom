@@ -5,11 +5,14 @@ public partial class Spring {
     bool ShowPickupNotice=>pickupTime>0&&r.phase=="play"&&(panel==""||panel=="puzzle"&&(puzzle==3||puzzle==11)&&r.Done(puzzle));
     void Collect(string item){
         if(!r.Take(item))return;
+        if(vr&&item=="야구방망이")PrepareGrip(0);
         Sync();
         NotifyPickup(item);
     }
     void NotifyPickup(string item){
-        Fx(item.Contains("열쇠")?"key":"pickup");
+        string cue=item.Contains("열쇠")?"key":"pickup";
+        if(!IsDetail)Fx(cue);
+        else if(releasedAt<0)PuzzleFx(cue);
         pickupItem=item;
         string particle=(item[item.Length-1]-'가')%28==0?"를":"을";
         pickupText=item+particle+" 획득했다.";
@@ -23,7 +26,7 @@ public partial class Spring {
         Show("bag");
     }
     void PickupNotice(){
-        string button=vr?(cfg.single?"주손 보조 버튼을":"보조손 보조 버튼을"):"E키를";
+        string button=vr?BagKey+" 버튼을":"E키를";
         float y=panel=="puzzle"?17:720;
         Label(pickupText,380,y+9,840,48,28,"ffffff",true,outline:true);
         Label(button+" 눌러 가방열기",380,y+58,840,46,22,"ffffff",true,outline:true);

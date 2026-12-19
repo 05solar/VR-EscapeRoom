@@ -92,7 +92,7 @@ public partial class Spring {
         Transform tape=null;
         void Insert(){
             if(!available){Reject();return;}
-            inserting=tape;fittedAt=Time.unscaledTime;Fx("gear");
+            inserting=tape;fittedAt=Time.unscaledTime;PuzzleFx("gearSeat");
         }
         Touch(Node(t,V(-.15f,-.035f,-.45f)),2.23f,.42f,0,_=>Insert());
         if(!available){Stamp(t,"녹음테이프",0,-.97f,-.33f,.194f,Enamel);return;}
@@ -105,10 +105,13 @@ public partial class Spring {
         inserting.localEulerAngles=V(-22-68*align,0,0);
     }
     void BeginScreening(){
-        Show("screening");Fx("clack");
+        Show("screening");PuzzleFx("clack");
         if(wallVoice)wallVoice.Stop();
         tapeTime=tapeSkip=0;tapeNext=.65f;take=-1;
         subtitle="";subTime=pickupTime=0;
+        CreateRecording();
+    }
+    void CreateRecording(){
         archive=Node(null,V(110,0,0));archive.name="연구실 녹화본";
         footage=new RenderTexture(1280,720,24){antiAliasing=2};
         tapeOutput=new RenderTexture(1280,720,0);
@@ -143,7 +146,7 @@ public partial class Spring {
         Dial(Node(archive,V(-2.55f,1.97f,-1.5f)),.51f,false);
         B(archive,0,1.653f,-1.536f,4.32f,1.707f,.082f,Dark);
         B(archive,0,1.653f,-1.48f,4.236f,1.633f,.04f,"1d3b36");
-        Ink(archive,"302호   /   졸업 작품    마지막 태엽",0,1.916f,-1.431f,.135f,Cream);
+        Ink(archive,"302호   /   졸업 작품    방탈출",0,1.916f,-1.431f,.135f,Cream);
         for(int j=-3;j<=3;j++){
             var slip=Node(archive,V(j*.532f,1.506f+.097f*Mathf.Sin(j*4),-1.441f));
             slip.localEulerAngles=V(0,0,8*Mathf.Sin(j*6.81f));
@@ -167,6 +170,7 @@ public partial class Spring {
         foreach(var skin in a.GetComponentsInChildren<SkinnedMeshRenderer>())
             if(skin.sharedMesh==skinned[villains[-a.role-1]])skin.enabled=false;
         for(int i=0;i<2;i++){
+            a.hands[i].gameObject.SetActive(false);
             var hand=Art(a.transform,"human-hand-model",Vector3.zero,V(.11f,.205f,.09f));
             FitPalm(hand);hand.GetComponent<Renderer>().sharedMaterial=Costume(0);
             if(i==0)hand.localScale=Vector3.Scale(hand.localScale,V(-1,1,1));
@@ -192,6 +196,7 @@ public partial class Spring {
         if(!archive)return;
         voice.Stop();subTime=0;subtitle="";
         archive.gameObject.SetActive(false);Destroy(archive.gameObject);archive=null;
+        if(RenderTexture.active==footage||RenderTexture.active==tapeOutput)RenderTexture.active=null;
         archiveCamera.targetTexture=null;footage.Release();Destroy(footage);
         tapeOutput.Release();Destroy(tapeOutput);Destroy(tracking);
     }

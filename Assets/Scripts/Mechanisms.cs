@@ -143,8 +143,17 @@ public partial class Spring {
     }
     void Heater(){
         var t=caseBody;
+        Gallery(3);
+        // Each group of wing spots has a matching socket on the other side.
+        for(int row=0;row<4;row++){
+            float x=1.41f-.162f*row,y=.658f-.302f*row;
+            for(int side=-1;side<=1;side+=2){
+                int count=side<0?Run.HeatCode[row]-47:r.wax>=0?Run.HeatCode[row]-47:row<r.heatInput.Length?r.heatInput[row]-47:0;
+                Plate(t,x*side,y,-.183f,.481f,.229f,.043f,Dark);
+                for(int i=0;i<count;i++)Disk(t,x*side+(i-(count-1)*.5f)*.129f,y,-.214f,.083f,.032f,"6ffd687");
+            }
+        }
         if(!r.used.Contains("세라믹 퓨즈")&&r.wax<0){
-            Case(t,2.296f,2.31f,0,false);
             Stamp(t,"온열 받침    /    전원",0,.841f,-.278f,.18f,Enamel);
             Fitting(t,"세라믹 퓨즈",0);return;
         }
@@ -164,24 +173,22 @@ public partial class Spring {
             Fitting(t,"초",0);return;
         }
         if(r.wax<0){
-            Candle(Node(t,V(0,.096f,0)));
+            Candle(Node(t,V(0,.096f,-.366f)));
             for(int j=0;j<3;j++){
                 int level=j;
-                Keycap(t,(j-1)*.544f,-.871f,.496f,new[]{"약","중","강"}[j],()=>{
-                    if(!r.HeatStep(level))Reject();else Fx(r.wax<0?"ui":"match");
+                Keycap(t,(j-1)*.544f,-.871f,.496f,new[]{"●","●●","●●●"}[j],()=>{
+                    if(!r.HeatStep(level))Reject();else PuzzleFx(r.wax<0?"remote":"match",r.wax<0?.88f+level*.1f:1);
                     rebuild=true;
                 },false,-.802f);
             }
-            Plate(t,0,.995f,0,1.52f,.327f,.081f,Iron);
-            for(int i=0;i<4;i++)Pin(t,(i-1.5f)*.312f,.994f,-.058f,.132f,.045f,i<r.heatInput.Length?Jade:Carbon);
             return;
         }
         spilledWax=Rod(t,0,-.412f,0,.976f,.052f,"edddbb");
         if(r.wax<3){
-            waxModel=Node(t,V(0,-.399f,0));Candle(Node(waxModel,V(0,.52f,0)));
+            waxModel=Node(t,V(0,-.399f,-.366f));Candle(Node(waxModel,V(0,.52f,0)));
         }
         if(r.bag.Contains("태엽축")||r.used.Contains("태엽축")||r.drops.Exists(d=>d.item=="태엽축"))return;
-        waxSpindle=HeldPart(t,"태엽축",V(0,-.062f,0),false);
+        waxSpindle=HeldPart(t,"태엽축",V(0,-.062f,-.366f),false);
         if(r.wax>=3){
             Highlight(waxSpindle);
             Touch(waxSpindle,.72f,.92f,-.2f,_=>{Collect("태엽축");Show("");});

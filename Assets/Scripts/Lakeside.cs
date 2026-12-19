@@ -12,7 +12,7 @@ public partial class Spring {
     Mesh cord;
     void SoundCue(string id){cinemaSound.PlayOneShot(sounds[id],cfg.fx*.008f);}
     void BeginMist(){
-        haze=Shape(eye,V(0,0,.16f),V(1.8f,1.4f,1),White,PrimitiveType.Quad,false);
+        haze=Shape(replayingEnding?ShotCamera.transform:eye,V(0,0,.16f),V(1.8f,1.4f,1),White,PrimitiveType.Quad,false);
         haze.name="Room mist";haze.gameObject.layer=2;
         if(!fogMaterial)fogMaterial=new Material(Resources.Load<Shader>("RoomMist"));
         haze.GetComponent<Renderer>().sharedMaterial=fogMaterial;fogMaterial.SetFloat("_Age",0);

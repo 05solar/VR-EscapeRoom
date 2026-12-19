@@ -28,12 +28,27 @@ public sealed class EasyRig : MonoBehaviour {
         return a;
     }
     public Vector3 Knuckles(int i)=>(fingers[i,3].position+fingers[i,4].position+fingers[i,9].position+fingers[i,10].position)*.25f;
-    public void Curl(int i,float amount){
+    public void Curl(int i,float amount,bool handle=false){
         float s=i==0?-1:1;
         for(int k=0;k<15;k++){
             var j=k%3;
             float bend=j==0?75:j==1?76:48;
             if(k>=12)bend-=7;
+            if(handle){
+                // Follow the grip cylinder from the long index finger down to the little finger.
+                if(k<3){
+                    var thumb=j==0?new Vector3(16,-12*s,-14*s):
+                        j==1?new Vector3(40,0,-9*s):new Vector3(28,0,16*s);
+                    fingers[i,k].localRotation=Quaternion.Euler(thumb*amount);
+                    continue;
+                }
+                bend=j==0?(k<6?60:k<9?64:k<12?52:45):j==1?72:58;
+                if(j==0){
+                    float tuck=k==3?-11:k==6?-4:k==9?8:13;
+                    fingers[i,k].localRotation=Quaternion.Euler(0,s*tuck*amount,-s*Mathf.Lerp(6,bend,amount));
+                    continue;
+                }
+            }
             var angle=Mathf.Lerp(j==0?6:10,bend,amount);
             fingers[i,k].localRotation=k<3?Quaternion.Euler((j==0?43:34)*amount,s*(j==0?-20:0)*amount,-s*(j==0?4:25)*amount):Quaternion.Euler(0,0,-s*angle);
         }
@@ -51,13 +66,13 @@ public sealed class EasyRig : MonoBehaviour {
 public partial class Spring {
     Actor armView;
     readonly Mesh[] viewSleeve=new Mesh[2];
-    const float EasySpacing=.112f;
+    const float EasySpacing=.105f;
     Actor EasyModel(Transform parent,Vector3 p){
         var instance=Instantiate(Resources.Load<EasyRig>("Easy"),parent,false);
         instance.transform.localPosition=p;return instance.Bind();
     }
     void EasyHands(){
-        handRig=Node(eye,Vector3.zero);offHand=Node(eye,Vector3.zero);
+        handRig=Node(vr?body:eye,Vector3.zero);offHand=Node(vr?body:eye,Vector3.zero);
         armView=EasyModel(handRig,Vector3.zero);
         foreach(var skin in armView.GetComponentsInChildren<SkinnedMeshRenderer>()){
             skin.gameObject.layer=2;
@@ -77,26 +92,24 @@ public partial class Spring {
             }
         }
         for(int j=0;j<2;j++){
-            int i=vr&&cfg.left?j:1-j;
+            int i=vr&&usingLeft?j:1-j;
             sleeves[j]=palms[j]=armView.hands[i];
         }
     }
-    static Vector3 GripLocal(int side)=>new Vector3(-side*.029f,-.094f,-.004f);
-    void MoveEasyHands(bool armed,bool both){
+    static Vector3 GripLocal(int side)=>new Vector3(-side*.026f,-.097f,-.007f);
+    void MoveEasyHands(bool armed){
         armView.transform.SetPositionAndRotation(eye.position,eye.rotation);
-        if(vr)joinGrip=Mathf.MoveTowards(joinGrip,both?1:0,Time.unscaledDeltaTime*9);
         float weight=Ease(0,1,joinGrip);
         for(int j=0;j<2;j++){
-            int i=vr&&cfg.left?j:1-j,s=i==0?-1:1;
+            int i=vr&&usingLeft?j:1-j,s=i==0?-1:1;
             var t=j==0?handRig:offHand;
             float curl=j==0?(r.held==""?0:1):weight;
             var center=t.position;
             if(!vr&&!armed)center+=eye.forward*.042f+eye.up*.024f;
-            if(vr&&j==1)center=Vector3.Lerp(center,handRig.position-handRig.up*EasySpacing,weight);
-            var elbow=eye.TransformPoint(V(s*.33f,-.34f,.018f));
+            var elbow=eye.TransformPoint(V(s*.33f,-.34f+weight*(j==0?.044f:-.028f),.018f+weight*.055f));
             var aim=Vector3.ProjectOnPlane(center-elbow,handRig.up);
             if(aim.sqrMagnitude<.0001f)aim=handRig.forward;
-            var closed=Quaternion.LookRotation(handRig.up,-aim)*Quaternion.Euler(0,0,s*23);
+            var closed=Quaternion.LookRotation(handRig.up,-aim)*Quaternion.Euler(0,0,s*Mathf.Lerp(23,j==0?24:12,weight));
             var open=t.rotation*Quaternion.Euler(0,0,72*s)*Quaternion.Euler(-90,0,0);
             var rot=Quaternion.Slerp(open,closed,curl);
             var wrist=center-rot*Vector3.Lerp(V(0,-.079f,0),GripLocal(s),curl);
@@ -113,6 +126,6 @@ public partial class Spring {
         upper.rotation=Quaternion.FromToRotation(upper.position-fore.position,dir)*upper.rotation;
         fore.rotation=aligned;
         upper.position+=wrist-hand.position;
-        hand.rotation=rot;armView.easy.Curl(i,curl);
+        hand.rotation=rot;armView.easy.Curl(i,curl,r.held=="야구방망이");
     }
 }

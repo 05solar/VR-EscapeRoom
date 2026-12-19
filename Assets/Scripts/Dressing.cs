@@ -73,14 +73,6 @@ public partial class Spring {
             Rod(dining,i*.233f,.797f,-.19f,.331f,.034f,Cream);Rod(dining,i*.233f,.82f,-.19f,.256f,.017f,White);
             B(dining,i*.21f,.803f,-.466f,.026f,.03f,.227f,Steel).localEulerAngles=V(0,90,0);
         }
-        var canvasFrame=PropAt("print","정원 사진",2.35f,1.57f,4.91f,180,0,Glass).transform;
-        B(canvasFrame,0,0,0,.89f,.69f,.046f,Dark,true);B(canvasFrame,0,0,.03f,.81f,.61f,.02f,Cream);
-        B(canvasFrame,0,0,.046f,.74f,.54f,.012f,Green);
-        Disk(canvasFrame,.17f,.081f,.061f,.247f,.01f,"f2ba6e");
-        for(int j=-1;j<=1;j++){
-            Ball(canvasFrame,j*.19f,-.191f,.071f,.295f,.118f,.02f,Black);
-            foreach(int k in new[]{-1,1})Ball(canvasFrame,j*.11f+k*.032f,j*.041f,.085f,.082f,.021f,.01f,Black).localEulerAngles=V(0,0,k*22);
-        }
         B(world,1.6f,.005f,-1,2.92f,.01f,1.98f,Oak);
         foreach(int k in new[]{-1,1})B(world,1.6f+k*1.31f,1.24f,-1.57f,.12f,2.48f,.12f,Wood);
         for(int k=0;k<3;k++){
