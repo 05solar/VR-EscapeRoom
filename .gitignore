@@ -1,0 +1,15 @@
+# Local video exports and edits
+/Docs/영상/
+*.mp4
+*.mov
+*.m4v
+*.webm
+*.avi
+*.mkv
+*.wmv
+
+# Local coursework and submission packages
+[Ss]ubmission
+[Ss]ubmission.*
+[Ss]ubmission_*
+[Ss]ubmission-*
